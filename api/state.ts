@@ -18,26 +18,16 @@ async function engine(): Promise<{
   getState: () => Promise<Response>
   postState: (request: Request) => Promise<Response>
 }> {
-  const load = new Function('spec', 'return import(spec)') as (spec: string) => Promise<{
-    getState: () => Promise<Response>
-    postState: (request: Request) => Promise<Response>
-  }>
-  const specs = ['./engine.js']
   try {
-    const { pathToFileURL } = await import('node:url')
-    specs.push(pathToFileURL(`${process.cwd()}/api/engine.js`).href)
-  } catch {
-    // The relative path is still tried when node:url is unavailable.
-  }
-  let last: unknown
-  for (const spec of specs) {
+    return await import('./engine.js')
+  } catch (first) {
     try {
-      return await load(spec)
-    } catch (error) {
-      last = error
+      const { pathToFileURL } = await import('node:url')
+      return await import(pathToFileURL(`${process.cwd()}/api/engine.js`).href)
+    } catch {
+      throw first
     }
   }
-  throw last instanceof Error ? last : new Error('missing-module')
 }
 
 export async function GET(): Promise<Response> {

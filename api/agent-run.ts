@@ -17,27 +17,17 @@ function failed(error: unknown): Response {
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    const load = new Function('spec', 'return import(spec)') as (spec: string) => Promise<{
-      postAgentRun: (request: Request) => Promise<Response>
-    }>
-    const specs = ['./engine.js']
+    let engine: { postAgentRun: (request: Request) => Promise<Response> }
     try {
-      const { pathToFileURL } = await import('node:url')
-      specs.push(pathToFileURL(`${process.cwd()}/api/engine.js`).href)
-    } catch {
-      // The relative path is still tried when node:url is unavailable.
-    }
-    let last: unknown
-    let engine: { postAgentRun: (request: Request) => Promise<Response> } | undefined
-    for (const spec of specs) {
+      engine = await import('./engine.js')
+    } catch (first) {
       try {
-        engine = await load(spec)
-        break
-      } catch (error) {
-        last = error
+        const { pathToFileURL } = await import('node:url')
+        engine = await import(pathToFileURL(`${process.cwd()}/api/engine.js`).href)
+      } catch {
+        throw first
       }
     }
-    if (!engine) throw last instanceof Error ? last : new Error('missing-module')
     return await engine.postAgentRun(request)
   } catch (error) {
     return failed(error)
