@@ -3,8 +3,8 @@ import { getState, postAgentRun, postState, resetDesk } from './desk'
 
 const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
 
-afterEach(() => {
-  resetDesk()
+afterEach(async () => {
+  await resetDesk()
   delete env.INBOUND_SECRET
 })
 
@@ -75,7 +75,7 @@ it('approves only through the state endpoint, in order', async () => {
       body: JSON.stringify({ gate: 'reply' }),
     }),
   )
-  const state = (await getState().json()) as { status: string; gates: { merge: string; reply: string } }
+  const state = (await (await getState()).json()) as { status: string; gates: { merge: string; reply: string } }
   expect(state.gates).toEqual({ merge: 'approved', reply: 'approved' })
   expect(state.status).toBe('resolved')
 })

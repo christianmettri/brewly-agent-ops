@@ -5,19 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/migrate.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@fontsource/fraunces": "^5.2.8",
     "@fontsource/ibm-plex-mono": "^5.2.6",
     "@fontsource/instrument-sans": "^5.2.8",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@testing-library/react": "^16.2.0",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^4.3.4",

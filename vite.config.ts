@@ -8,7 +8,7 @@ function apiPlugin(): Plugin {
     if (path !== '/api/agent-run' && path !== '/api/state') return next()
     const chunks: Buffer[] = []
     for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
-    const { getState, postAgentRun, postState } = await import('./src/server/desk')
+    const { getState, postAgentRun, postState } = await import('./api/desk')
     const request = new Request(`http://127.0.0.1${req.url}`, {
       method: req.method,
       headers: {
@@ -18,7 +18,7 @@ function apiPlugin(): Plugin {
       body: req.method === 'GET' || req.method === 'HEAD' ? undefined : Buffer.concat(chunks),
     })
     const response =
-      path === '/api/agent-run' ? await postAgentRun(request) : req.method === 'POST' ? await postState(request) : getState()
+      path === '/api/agent-run' ? await postAgentRun(request) : req.method === 'POST' ? await postState(request) : await getState()
     res.statusCode = response.status
     res.setHeader('content-type', 'application/json; charset=utf-8')
     res.setHeader('cache-control', 'no-store')
