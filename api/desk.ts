@@ -135,7 +135,7 @@ function clean(value: unknown, max: number): string {
 function json(body: unknown, status = 200, desk: string = storeKind()): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '10' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '11' },
   })
 }
 
@@ -189,6 +189,8 @@ function prUrl(value: unknown): string | null {
 }
 
 export async function postAgentRun(request: Request): Promise<Response> {
+  if (!envSecret()) return json({ ok: false, error: 'secret-not-configured' }, 503)
+  if (!secretOk(request.headers.get('x-brewly-secret'))) return json({ ok: false, error: 'unauthorized' }, 401)
   const raw = await request.text()
   if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
   if (!allowPost()) return json({ ok: false, error: 'rate' }, 429)

@@ -216,6 +216,22 @@ describe('approval loop', () => {
     expect(state.tickets).toHaveLength(0)
     expect(state.firmware).toBe('1.2.0')
     expect(state.changelog.map((entry) => entry.version)).toEqual(['1.2.0', '1.1.0', '1.0.0'])
+    expect(state.planted.every((card) => !card.fixOn && !card.replyOn)).toBe(true)
+  })
+
+  it('applies a planted checkout fix and restores it on reset', () => {
+    let state = createInitialState()
+    const price = state.planted.find((card) => card.scenario === 'price')
+    expect(price).toBeTruthy()
+    expect(state.checkoutPrice).toBe('€194')
+    state = reducer(state, { type: 'APPROVE_PLANTED', id: price!.id, gate: 'fix' })
+    expect(state.checkoutPrice).toBe('€149')
+    state = reducer(state, { type: 'APPROVE_PLANTED', id: price!.id, gate: 'reply' })
+    expect(state.planted.find((card) => card.id === price!.id)?.fixOn).toBe(true)
+    expect(state.planted.find((card) => card.id === price!.id)?.replyOn).toBe(true)
+    state = reducer(state, { type: 'RESET' })
+    expect(state.checkoutPrice).toBe('€194')
+    expect(state.planted.find((card) => card.scenario === 'price')?.fixOn).toBe(false)
   })
 
   it('follows the shared desk onto the storefront and clears it when the desk is reset', () => {

@@ -67,7 +67,7 @@ it('limits the demo to 10 posts a minute and keeps a single case', async () => {
     const ok = await postAgentRun(
       new Request('http://local/api/agent-run', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-forwarded-for': `203.0.113.${i}` },
+        headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret', 'x-forwarded-for': `203.0.113.${i}` },
         body,
       }),
     )
@@ -76,7 +76,7 @@ it('limits the demo to 10 posts a minute and keeps a single case', async () => {
   const blocked = await postAgentRun(
     new Request('http://local/api/agent-run', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.4' },
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret', 'x-forwarded-for': '198.51.100.4' },
       body,
     }),
   )
@@ -85,7 +85,7 @@ it('limits the demo to 10 posts a minute and keeps a single case', async () => {
   expect(state.ticket?.id).toBe('BRL-2001')
 })
 
-it('accepts a post with no secret', async () => {
+it('rejects a post with no secret', async () => {
   env.INBOUND_SECRET = 'test-secret'
   const { POST } = await import('../../api/agent-run')
   const res = await POST(
@@ -95,7 +95,7 @@ it('accepts a post with no secret', async () => {
       body: JSON.stringify({ ticket: { from: 'a', subject: 'b', body: 'c' } }),
     }),
   )
-  expect(res.status).toBe(200)
+  expect(res.status).toBe(401)
 })
 
 it('accepts a wrong secret header and ignores a forged approval', async () => {
@@ -107,7 +107,7 @@ it('accepts a wrong secret header and ignores a forged approval', async () => {
       body: JSON.stringify({ ticket: { from: 'a', subject: 'b', body: 'c' }, steps: [] }),
     }),
   )
-  expect(denied.status).toBe(200)
+  expect(denied.status).toBe(401)
 
   const res = await run(
     [{ agent: 'engineering', status: 'done', summary: 'fix', evidence: 'shift twice', output: 'apply once' }],

@@ -37,8 +37,6 @@ export function Ops() {
       ? state.pipeline.steps[state.pipeline.index]
       : undefined
   const showLive = Boolean(pending && state.pipeline?.ticketId === ticket?.id)
-  const remoteOpen = state.remote?.ticket && state.remote.ticket.status !== 'resolved' ? 1 : 0
-  const openCases = state.tickets.filter((item) => item.status !== 'resolved' && !item.queued).length + remoteOpen
   const lock = useRef(false)
 
   function openMail(ticket: TicketDraft) {
@@ -124,42 +122,26 @@ export function Ops() {
         </div>
       </div>
 
-      <dl className="metrics">
-        <div>
-          <dt>Open cases</dt>
-          <dd>{openCases}</dd>
-        </div>
-        <div>
-          <dt>Field firmware</dt>
-          <dd data-testid="field-firmware">{state.firmware}</dd>
-        </div>
-        <div>
-          <dt>Units on the demo ledger</dt>
-          <dd>1,240</dd>
-        </div>
-        <div>
-          <dt>Human gates</dt>
-          <dd>On</dd>
-        </div>
-      </dl>
-      <p className="fine metric-note">1,240 is a sample figure. It is not a count of real machines.</p>
+      <p className="firmware-line">
+        Field firmware <strong data-testid="field-firmware">{state.firmware}</strong>
+      </p>
+      <Inbox cases={state.planted} />
 
       <div className="ops-grid">
         <aside className="agents" aria-label="Agent team">
           <h2>The team</h2>
-          <ul>
+          <ul className="pipeline-row">
             {AGENTS.map((agent) => {
               const phase =
                 state.remote?.ticket && !running ? remotePhase(agent.id, state.remote) : agentPhase(agent.id, state, ticket)
               return (
                 <li key={agent.id} className={`agent phase-${phase}`}>
                   <span className="letter" aria-hidden="true">
-                    {agent.letter}
+                    {phase === 'done' ? '✓' : agent.letter}
                   </span>
                   <div>
                     <strong>{agent.name}</strong>
                     <em>{PHASE_LABEL[phase]}</em>
-                    <p>{agent.role}</p>
                   </div>
                 </li>
               )
@@ -365,6 +347,62 @@ export function Ops() {
         </div>
       )}
     </div>
+  )
+}
+
+function Inbox({ cases }: { cases: { id: string; scenario: 'price' | 'withdrawal'; fixOn: boolean; replyOn: boolean }[] }) {
+  const { dispatch } = useDemo()
+  return (
+    <section className="inbox" aria-label="Customer cases">
+      {cases.map((card) => {
+        const mail = card.scenario === 'price' ? PRICE_EMAIL : WITHDRAWAL_EMAIL
+        const scenario = getScenario(card.scenario)
+        const resolved = card.fixOn && card.replyOn
+        return (
+          <article key={card.id} className={resolved ? 'case-card resolved' : 'case-card'} data-testid={`case-${card.scenario}`}>
+            <header>
+              <p className="kicker">{card.id}</p>
+              <strong>{resolved ? 'Resolved' : 'Waiting'}</strong>
+            </header>
+            <h2>{mail.subject}</h2>
+            <p>
+              {mail.fromName} · {mail.fromEmail}
+            </p>
+            <p className="prose">{mail.body.split('\n').find((line) => line.trim().length > 20) ?? mail.body}</p>
+            <p>
+              <strong>Findings. </strong>
+              {scenario.triage(mail)}
+            </p>
+            <p>
+              <strong>Proposed fix. </strong>
+              {scenario.diff}
+            </p>
+            <p>
+              <strong>Draft reply. </strong>
+              {scenario.reply(mail).body}
+            </p>
+            <div className="inbox-actions">
+              <button
+                type="button"
+                className="btn-approve"
+                disabled={card.fixOn}
+                onClick={() => dispatch({ type: 'APPROVE_PLANTED', id: card.id, gate: 'fix' })}
+              >
+                {card.fixOn ? 'Fix approved' : 'Approve fix'}
+              </button>
+              <button
+                type="button"
+                className="btn-approve"
+                disabled={card.replyOn}
+                onClick={() => dispatch({ type: 'APPROVE_PLANTED', id: card.id, gate: 'reply' })}
+              >
+                {card.replyOn ? 'Reply approved' : 'Approve reply'}
+              </button>
+            </div>
+          </article>
+        )
+      })}
+    </section>
   )
 }
 

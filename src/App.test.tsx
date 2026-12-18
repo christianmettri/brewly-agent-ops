@@ -53,15 +53,13 @@ it('opens the impressum from the storefront footer', () => {
   expect(screen.getByText(/fictional, not registered/i)).toBeTruthy()
 })
 
-it('opens a companion report as mail and does not start a local case', () => {
+it('starts the daylight-saving case from the companion report', () => {
   renderApp()
   fireEvent.click(primary().getByRole('button', { name: 'Companion' }))
   fireEvent.click(screen.getByTestId('phone-tab-report'))
-  const link = screen.getByTestId('report-problem')
-  expect(link.getAttribute('href')).toContain('mailto:christianmettri@mail.grokbot.com')
-  expect(link.getAttribute('href')).toContain('subject=Brewly%20brews%20an%20hour%20late')
-  fireEvent.click(link)
-  expect(screen.queryByRole('heading', { name: 'Company OS' })).toBeNull()
+  fireEvent.click(screen.getByTestId('report-problem'))
+  expect(screen.getByRole('heading', { name: 'Company OS' })).toBeTruthy()
+  expect(screen.getByText(/Morning brew is an hour late/)).toBeTruthy()
 })
 
 it('publishes the changelog after release approval and resolves the ticket after the reply', async () => {

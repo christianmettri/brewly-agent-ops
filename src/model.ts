@@ -53,9 +53,17 @@ export interface Pipeline {
   done: boolean
 }
 
+export interface PlantedCase {
+  id: string
+  scenario: 'price' | 'withdrawal'
+  fixOn: boolean
+  replyOn: boolean
+}
+
 export interface AppState {
   view: ViewId
   speed: Speed
+  planted: PlantedCase[]
   tickets: Ticket[]
   selectedTicketId: string | null
   pipeline: Pipeline | null
@@ -86,11 +94,20 @@ export type Action =
   | { type: 'SELECT'; id: string }
   | { type: 'RUN_QUEUED'; id: string; at: string }
   | { type: 'APPLY_REMOTE'; remote: RemoteState }
+  | { type: 'APPROVE_PLANTED'; id: string; gate: 'fix' | 'reply' }
+
+function plantedCases(): PlantedCase[] {
+  return [
+    { id: 'BRL-1839', scenario: 'price', fixOn: false, replyOn: false },
+    { id: 'BRL-1840', scenario: 'withdrawal', fixOn: false, replyOn: false },
+  ]
+}
 
 export function createInitialState(): AppState {
   return {
     view: 'store',
     speed: 'walk',
+    planted: plantedCases(),
     tickets: [],
     selectedTicketId: null,
     pipeline: null,
@@ -153,7 +170,7 @@ export function reducer(state: AppState, action: Action): AppState {
         ...fresh,
         view: state.view === 'checkout' ? 'store' : state.view,
         speed: state.speed,
-        toast: 'Demo reset. Checkout is €194 again, the withdrawal note is 7 days, and the tickets are cleared.',
+        toast: 'Demo reset. Checkout is €194 again, the withdrawal note is 7 days, and the two waiting cases are back.',
       }
     }
     case 'SELECT': {
@@ -171,6 +188,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return commit(state, action.at)
     case 'APPROVE':
       return approve(state, action.gate, action.at)
+    case 'APPROVE_PLANTED':
+      return approvePlanted(state, action.id, action.gate)
     default: {
       const unknown: never = action
       throw new Error(`Unknown action ${JSON.stringify(unknown)}`)
@@ -375,6 +394,30 @@ function commit(state: AppState, at: string): AppState {
       waitingFor,
       done,
     },
+  }
+}
+
+function approvePlanted(state: AppState, id: string, gate: 'fix' | 'reply'): AppState {
+  const card = state.planted.find((item) => item.id === id)
+  if (!card || (card.fixOn && card.replyOn)) return state
+  const next = state.planted.map((item) => {
+    if (item.id !== id) return item
+    return gate === 'fix' ? { ...item, fixOn: true } : { ...item, replyOn: true }
+  })
+  const updated = next.find((item) => item.id === id) ?? card
+  let checkoutPrice = state.checkoutPrice
+  let withdrawalDays = state.withdrawalDays
+  if (gate === 'fix' || gate === 'reply') {
+    if (card.scenario === 'price') checkoutPrice = '€149'
+    if (card.scenario === 'withdrawal') withdrawalDays = 14
+  }
+  const done = updated.fixOn && updated.replyOn
+  return {
+    ...state,
+    planted: next,
+    checkoutPrice,
+    withdrawalDays,
+    toast: done ? `${card.id} resolved.` : gate === 'fix' ? `${card.id} fix approved.` : `${card.id} reply approved.`,
   }
 }
 

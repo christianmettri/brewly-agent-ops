@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PRESET_EMAIL } from '../content'
 import { alarmForSchedule, formatCivil } from '../firmware/schedule'
 import { useDemo } from '../store'
 
@@ -214,17 +215,19 @@ export function Companion() {
 }
 
 function ReportForm() {
+  const { dispatch } = useDemo()
   return (
     <div className="report">
       <h2>Report a problem</h2>
-      <p className="fine">Opens a mail to the desk. It does not start a case on this phone.</p>
-      <a
+      <p className="fine">Starts the daylight-saving case on the agent desk. Nothing is emailed.</p>
+      <button
+        type="button"
         className="btn"
         data-testid="report-problem"
-        href="mailto:christianmettri@mail.grokbot.com?subject=Brewly%20brews%20an%20hour%20late&body=Hi%2C%20since%20the%20daylight-saving%20change%20my%20Kitchen%20unit%20(firmware%201.2.0)%20brews%20my%2007%3A30%20tea%20at%2008%3A30.%20Can%20you%20help%3F"
+        onClick={() => dispatch({ type: 'START', ticket: PRESET_EMAIL, at: new Date().toISOString() })}
       >
         Report a problem
-      </a>
+      </button>
     </div>
   )
 }
