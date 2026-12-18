@@ -26,7 +26,6 @@ export async function POST(request: Request): Promise<Response> {
   const denied = unauthorized(request)
   if (denied) return denied
   try {
-    await import('pg').catch(() => undefined)
     const { postAgentRun } = await import('./desk')
     return await postAgentRun(request)
   } catch (error) {

@@ -16,7 +16,6 @@ function failureCode(error: unknown): string {
 
 export async function GET(): Promise<Response> {
   try {
-    await import('pg').catch(() => undefined)
     const { getState } = await import('./desk')
     return await getState()
   } catch (error) {
