@@ -88,10 +88,13 @@ it('accepts a wrong secret header and ignores a forged approval', async () => {
     [{ agent: 'engineering', status: 'done', summary: 'fix', evidence: 'shift twice', output: 'apply once' }],
     { mergeApproved: true, pr_url: 'javascript:alert(1)' },
   )
-  const body = (await res.json()) as { gates: { merge: string }; ticket: { mergeApproved: boolean; pr_url: string | null } }
+  const body = (await res.json()) as { gates: { merge: string }; ticket: { from: string; body: string; mergeApproved: boolean; pr_url: string | null } }
   expect(body.gates.merge).toBe('pending')
   expect(body.ticket.mergeApproved).toBe(false)
   expect(body.ticket.pr_url).toBeNull()
+  expect(body.ticket.from).toBe('Demo')
+  expect(body.ticket.body).toBe('')
+  expect(JSON.stringify(body)).not.toContain('lena@example.com')
 })
 
 it('approves only through the state endpoint, in order', async () => {

@@ -215,7 +215,7 @@ export async function postAgentRun(request: Request): Promise<Response> {
   ticket.status = derive(ticket)
   current.ticket = ticket
   await save(current)
-  return json({ ok: true, ...snapshot(current) })
+  return json({ ok: true, ...publicSnapshot(current) })
 }
 
 export async function getState(): Promise<Response> {
