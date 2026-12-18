@@ -39,7 +39,8 @@ it('returns the capped ticket text, steps, draft, and changelog', async () => {
   )
   const raw = await (await getState()).text()
   expect(raw).toContain('Late brew')
-  expect(raw).toContain('Lena Hofer <lena@gmail.com>')
+  expect(raw).toContain('l***@gmail.com')
+  expect(raw).not.toContain('lena@gmail.com')
   expect(raw).toContain('The 07:30 cup poured at 08:30.')
   expect(raw).toContain('Clock is an hour off')
   expect(raw).toContain('Hello Lena')
@@ -120,7 +121,7 @@ it('accepts a wrong secret header and ignores a forged approval', async () => {
   expect(body.gates.merge).toBe('pending')
   expect(body.ticket.mergeApproved).toBe(false)
   expect(body.ticket.pr_url).toBeNull()
-  expect(body.ticket.from).toBe('lena@example.com')
+  expect(body.ticket.from).toBe('l***@example.com')
   expect(body.ticket.body).toBe('07:30 poured at 08:30')
   expect(body.ticket.subject).toBe('Brew is an hour late')
 })
@@ -157,7 +158,8 @@ it('approves only through the state endpoint, in order', async () => {
     }),
   )
   const raw = await (await getState()).text()
-  expect(raw).toContain('lena@example.com')
+  expect(raw).toContain('l***@example.com')
+  expect(raw).not.toContain('lena@example.com')
   expect(raw).toContain('07:30 poured at 08:30')
   expect(raw).toContain('Brew is an hour late')
   const state = JSON.parse(raw) as { status: string; gates: { merge: string; reply: string } }

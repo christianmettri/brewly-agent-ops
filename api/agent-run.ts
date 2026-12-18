@@ -17,7 +17,7 @@ export async function POST(request: Request): Promise<Response> {
             : 'query'
     return Response.json(
       { ok: false, error: code },
-      { status: 500, headers: { 'cache-control': 'no-store', 'x-brewly-rev': '12', 'x-brewly-desk': code } },
+      { status: 500, headers: { 'cache-control': 'no-store', 'x-brewly-rev': '13', 'x-brewly-desk': code } },
     )
   }
 }

@@ -114,7 +114,7 @@ function clean(value: unknown, max: number): string {
 function json(body: unknown, status = 200, desk: string = storeKind()): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '12' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '13' },
   })
 }
 
@@ -146,8 +146,18 @@ function snapshot(slot: Slot): RemoteState {
   return { ticket, gates: { merge, reply }, status }
 }
 
+function maskSender(value: string): string {
+  const found = value.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/)
+  const email = found?.[0] ?? value.trim()
+  const at = email.indexOf('@')
+  if (at <= 0) return 'a***@example.com'
+  return `${email[0]}***${email.slice(at)}`
+}
+
 function publicSnapshot(slot: Slot): RemoteState {
-  return snapshot(slot)
+  const full = snapshot(slot)
+  if (!full.ticket) return full
+  return { ...full, ticket: { ...full.ticket, from: maskSender(full.ticket.from) } }
 }
 
 function derive(ticket: RemoteTicket): string {
