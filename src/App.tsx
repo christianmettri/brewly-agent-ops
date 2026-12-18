@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { PodMark } from './components'
 import { FOOTER } from './content'
-import { useDemo } from './store'
+import { companionApp, useDemo } from './store'
 import type { ViewId } from './types'
 import { Companion } from './views/Companion'
 import { Legal } from './views/Legal'
@@ -44,11 +44,12 @@ export function App() {
   }
 
   const ops = state.view === 'ops'
+  const standalone = companionApp()
   const storeCurrent = state.view === 'store' || state.view === 'checkout'
   const waiting = Boolean(state.pipeline?.waitingFor)
 
   return (
-    <div className={`shell${ops ? ' theme-ops' : ''}${waiting ? ' has-gate' : ''}`}>
+    <div className={`shell${ops ? ' theme-ops' : ''}${waiting ? ' has-gate' : ''}${standalone ? ' shell-app' : ''}`}>
       <a className="skip" href="#content">
         Skip to content
       </a>
@@ -56,7 +57,7 @@ export function App() {
         <strong>Fictional demo · 18 Dec 2026.</strong> Brewly is not a company. The checkout takes no payment and sends no
         email.
       </p>
-      <header className="topbar">
+      {!standalone && <header className="topbar">
         <div className="wrap topbar-inner">
           <button type="button" className="mark" onClick={() => go('store')}>
             <PodMark />
@@ -85,7 +86,7 @@ export function App() {
             </button>
           )}
         </div>
-      </header>
+      </header>}
       <main id="content">
         {state.view === 'store' && <Storefront />}
         {state.view === 'checkout' && <Checkout />}
@@ -95,8 +96,8 @@ export function App() {
           <Legal page={state.view} />
         )}
       </main>
-      {state.view !== 'ops' && <SiteFooter />}
-      <nav className="tabbar" aria-label="Sections">
+      {state.view !== 'ops' && !standalone && <SiteFooter />}
+      {!standalone && <nav className="tabbar" aria-label="Sections">
         <button type="button" aria-current={storeCurrent ? 'page' : undefined} onClick={() => go('store')}>
           Store
           {state.changelogUnseen && <span className="dot" aria-hidden="true" />}
@@ -107,7 +108,7 @@ export function App() {
         <button type="button" aria-current={state.view === 'ops' ? 'page' : undefined} onClick={() => go('ops')}>
           Agent Ops
         </button>
-      </nav>
+      </nav>}
       {state.toast && (
         <div className="toast" role="status">
           {state.toast}

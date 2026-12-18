@@ -8,15 +8,7 @@ interface Slot {
   ticket: RemoteTicket | null
 }
 
-async function load(): Promise<Slot> {
-  await sql(
-    `create table if not exists brewly_desk (
-      id integer primary key,
-      seq integer not null,
-      ticket text
-    )`,
-  )
-  await sql(`insert into brewly_desk (id, seq, ticket) values (1, 2001, null) on conflict (id) do nothing`)
+async function readRow(): Promise<Slot> {
   const rows = await sql<{ seq: number | string; ticket: string | null }>(
     `select seq, ticket from brewly_desk where id = 1`,
   )
@@ -26,6 +18,29 @@ async function load(): Promise<Slot> {
     ticket = typeof row.ticket === 'string' ? (JSON.parse(row.ticket) as RemoteTicket) : row.ticket
   }
   return { seq: Number(row?.seq ?? 2001), ticket }
+}
+
+async function ensureTable(): Promise<void> {
+  await sql(
+    `create table if not exists brewly_desk (
+      id integer primary key,
+      seq integer not null,
+      ticket text
+    )`,
+  )
+  await sql(`insert into brewly_desk (id, seq, ticket) values (1, 2001, null) on conflict (id) do nothing`)
+}
+
+async function load(): Promise<Slot> {
+  try {
+    return await readRow()
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : ''
+    const message = error instanceof Error ? error.message : ''
+    if (code !== '42P01' && !/does not exist/i.test(message)) throw error
+    await ensureTable()
+    return readRow()
+  }
 }
 
 async function save(slot: Slot): Promise<void> {

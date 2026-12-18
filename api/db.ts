@@ -1,3 +1,5 @@
+import { Pool } from 'pg'
+
 const databaseUrl = (process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED || '').trim()
 const cache = globalThis as unknown as { dbPool?: DbPool; dbLocal?: Promise<LocalDb> }
 
@@ -27,8 +29,11 @@ export async function sql<T = Record<string, unknown>>(text: string, params: unk
 
 async function queryPostgres<T>(text: string, params: unknown[]): Promise<T[]> {
   if (!cache.dbPool) {
-    const { default: pg } = await import('pg')
-    const pool = new pg.Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 8000 })
+    const pool = new Pool({
+      connectionString: databaseUrl,
+      max: 1,
+      connectionTimeoutMillis: 8000,
+    })
     pool.on('error', () => {
       cache.dbPool = undefined
     })

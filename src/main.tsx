@@ -3,13 +3,6 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { STORAGE_KEY } from './model'
 import { DemoProvider } from './store'
-import '@fontsource/instrument-sans/400.css'
-import '@fontsource/instrument-sans/500.css'
-import '@fontsource/instrument-sans/600.css'
-import '@fontsource/fraunces/500.css'
-import '@fontsource/fraunces/500-italic.css'
-import '@fontsource/fraunces/600.css'
-import '@fontsource/ibm-plex-mono/400.css'
 import './styles.css'
 
 class Boundary extends Component<{ children: ReactNode }, { error: string | null }> {

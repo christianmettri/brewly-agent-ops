@@ -45,7 +45,15 @@ export function Companion() {
           <strong>{state.deviceNotice.title}</strong>
           <p>{state.deviceNotice.body}</p>
         </div>
-        <p className="fine">Firmware on this demo unit: {state.firmware}. The phone frame is part of the page, not a separate install.</p>
+        <p className="fine">
+          Firmware on this demo unit: {state.firmware}. On iPhone, open the full-screen companion and use Add to Home
+          Screen.
+        </p>
+        <p className="install-link">
+          <a className="btn" href="/companion">
+            Open full-screen companion
+          </a>
+        </p>
       </div>
 
       <div className="phone">

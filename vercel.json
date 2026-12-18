@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/companion", "destination": "/index.html" },
+    { "source": "/companion/", "destination": "/index.html" }
+  ]
+}

@@ -16,17 +16,27 @@ interface DemoValue {
 
 const DemoContext = createContext<DemoValue | null>(null)
 
+export function companionApp(): boolean {
+  return typeof window !== 'undefined' && /^\/companion\/?$/.test(window.location.pathname)
+}
+
 function loadState(): AppState {
   const initial = createInitialState()
-  if (typeof sessionStorage === 'undefined') return initial
+  const forceCompanion = companionApp()
+  if (typeof sessionStorage === 'undefined') {
+    return forceCompanion ? { ...initial, view: 'companion' } : initial
+  }
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY)
-    if (!raw) return initial
+    if (!raw) return forceCompanion ? { ...initial, view: 'companion' } : initial
     const parsed = JSON.parse(raw) as { v?: number; state?: AppState }
-    if (parsed.v !== 1 || !parsed.state?.changelog || !Array.isArray(parsed.state.faqs)) return initial
-    return { ...initial, ...parsed.state, toast: null }
+    if (parsed.v !== 1 || !parsed.state?.changelog || !Array.isArray(parsed.state.faqs)) {
+      return forceCompanion ? { ...initial, view: 'companion' } : initial
+    }
+    const restored = { ...initial, ...parsed.state, toast: null }
+    return forceCompanion ? { ...restored, view: 'companion' } : restored
   } catch {
-    return initial
+    return forceCompanion ? { ...initial, view: 'companion' } : initial
   }
 }
 
