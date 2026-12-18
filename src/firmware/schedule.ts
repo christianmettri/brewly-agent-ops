@@ -10,12 +10,13 @@ export function formatCivil(time: Civil): string {
 }
 
 /**
- * Demo bug: the timezone offset already includes the daylight-saving shift,
- * and this adds that shift again. A 07:30 brew pours at 08:30.
- * Delete `+ dstShiftMinutes` to fix it.
+ * 1.2.1: the timezone offset already includes the daylight-saving shift,
+ * so the schedule is stored as civil time and the shift is not added again.
+ * A 07:30 brew pours at 07:30. `dstShiftMinutes` is kept for callers.
  */
 export function alarmForSchedule(schedule: Civil, dstShiftMinutes: number): Civil {
-  const total = schedule.hour * 60 + schedule.minute + dstShiftMinutes
+  void dstShiftMinutes
+  const total = schedule.hour * 60 + schedule.minute
   const day = 24 * 60
   const wrapped = ((total % day) + day) % day
   return { hour: Math.floor(wrapped / 60), minute: wrapped % 60 }
