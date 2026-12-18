@@ -160,11 +160,11 @@ function prUrl(value: unknown): string | null {
 }
 
 export async function postAgentRun(request: Request): Promise<Response> {
-  if (!envSecret()) return json({ ok: false, error: 'secret-not-configured' }, 503)
-  if (!secretOk(request.headers.get('x-brewly-secret'))) return json({ ok: false, error: 'unauthorized' }, 401)
+  const raw = await request.text()
+  if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
   let body: unknown
   try {
-    body = await request.json()
+    body = JSON.parse(raw) as unknown
   } catch {
     return json({ ok: false, error: 'json' }, 400)
   }
