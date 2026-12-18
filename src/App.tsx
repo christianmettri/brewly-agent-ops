@@ -4,6 +4,7 @@ import { FOOTER } from './content'
 import { companionApp, useDemo } from './store'
 import type { ViewId } from './types'
 import { Companion } from './views/Companion'
+import { Stage } from './views/Stage'
 import { Legal } from './views/Legal'
 import { Ops } from './views/Ops'
 import { Checkout, Storefront } from './views/Storefront'
@@ -13,6 +14,7 @@ const TITLES: Record<ViewId, string> = {
   checkout: 'Demo checkout — Brewly',
   companion: 'Companion — Brewly',
   ops: 'Company OS — Brewly',
+  stage: 'Stage — Brewly',
   impressum: 'Impressum — Brewly',
   privacy: 'Privacy policy — Brewly',
   withdrawal: 'Withdrawal right — Brewly',
@@ -43,13 +45,14 @@ export function App() {
     dispatch({ type: 'NAVIGATE', view })
   }
 
-  const ops = state.view === 'ops'
+  const ops = state.view === 'ops' || state.view === 'stage'
+  const stage = state.view === 'stage'
   const standalone = companionApp()
   const storeCurrent = state.view === 'store' || state.view === 'checkout'
   const waiting = Boolean(state.pipeline?.waitingFor)
 
   return (
-    <div className={`shell${ops ? ' theme-ops' : ''}${waiting ? ' has-gate' : ''}${standalone ? ' shell-app' : ''}`}>
+    <div className={`shell${ops ? ' theme-ops' : ''}${stage ? ' shell-stage' : ''}${waiting ? ' has-gate' : ''}${standalone ? ' shell-app' : ''}`}>
       <a className="skip" href="#content">
         Skip to content
       </a>
@@ -79,6 +82,9 @@ export function App() {
             <NavButton current={state.view === 'ops'} label="Agent Ops" onClick={() => go('ops')}>
               Agent Ops
             </NavButton>
+            <NavButton current={stage} label="Stage" onClick={() => go('stage')}>
+              Stage
+            </NavButton>
           </nav>
           {state.view === 'store' && (
             <button type="button" className="btn header-cta" onClick={() => go('checkout')}>
@@ -92,11 +98,12 @@ export function App() {
         {state.view === 'checkout' && <Checkout />}
         {state.view === 'companion' && <Companion />}
         {state.view === 'ops' && <Ops />}
+        {stage && <Stage />}
         {(state.view === 'impressum' || state.view === 'privacy' || state.view === 'withdrawal') && (
           <Legal page={state.view} />
         )}
       </main>
-      {state.view !== 'ops' && !standalone && <SiteFooter />}
+      {state.view !== 'ops' && !standalone && !stage && <SiteFooter />}
       {!standalone && <nav className="tabbar" aria-label="Sections">
         <button type="button" aria-current={storeCurrent ? 'page' : undefined} onClick={() => go('store')}>
           Store
@@ -140,7 +147,7 @@ function NavButton({
 }
 
 function SiteFooter() {
-  const { dispatch } = useDemo()
+  const { state, dispatch } = useDemo()
   function go(view: ViewId) {
     dispatch({ type: 'NAVIGATE', view })
   }
@@ -172,7 +179,10 @@ function SiteFooter() {
           <button type="button" className="linkish" onClick={() => go('companion')}>
             Companion
           </button>
-          <p>{FOOTER.withdrawal}</p>
+          <p data-testid="footer-withdrawal">
+            {state.withdrawalDays}-day withdrawal right: noted for a real EU distance contract. No contract is formed
+            here.
+          </p>
         </div>
       </div>
       <div className="wrap ce-line">

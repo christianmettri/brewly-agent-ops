@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
-import { WITHDRAWAL_DAYS } from '../content'
 import { alarmForSchedule, formatCivil } from '../firmware/schedule'
 import { useDemo } from '../store'
 
 type Tab = 'home' | 'schedule' | 'pods' | 'report'
+
+function scheduledToday(when: string, day: number): boolean {
+  if (when === 'Every day') return true
+  if (when === 'Weekdays') return day >= 1 && day <= 5
+  if (when === 'Sunday') return day === 0
+  return false
+}
 
 const SCHEDULE = [
   { id: 'am', when: 'Every day', time: '07:30', tea: 'Sencha Fukamushi', on: true },
@@ -70,7 +76,7 @@ export function Companion() {
                 <p className="next-time">{formatCivil(alarmForSchedule({ hour: 7, minute: 30 }, 60))}</p>
                 <p>Sencha Fukamushi · scheduled 07:30</p>
                 <p className="fine" data-testid="companion-legal">
-                  Legal: {WITHDRAWAL_DAYS}-day withdrawal right on a real EU sale. This demo forms no contract.
+                  Legal: {state.withdrawalDays}-day withdrawal right on a real EU sale. This demo forms no contract.
                 </p>
                 <div className={`notice notice-${state.deviceNotice.tone}`}>
                   <strong>{state.deviceNotice.title}</strong>
@@ -95,6 +101,36 @@ export function Companion() {
                     <dd>Idle</dd>
                   </div>
                 </dl>
+                <h3 className="home-block">Today</h3>
+                <ul className="schedule-list home-schedule">
+                  {schedule
+                    .filter((item) => scheduledToday(item.when, now.getDay()))
+                    .map((item) => (
+                      <li key={item.id}>
+                        <div>
+                          <strong>{item.time}</strong>
+                          <p>
+                            {item.tea} · {item.when}
+                            {item.on ? '' : ' · off'}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                </ul>
+                <h3 className="home-block">Pods</h3>
+                <ul className="pod-list home-pods">
+                  {PODS.map((pod) => (
+                    <li key={pod.name}>
+                      <div className="pod-label">
+                        <strong>{pod.name}</strong>
+                        <span>{pod.pct}%</span>
+                      </div>
+                      <div className="bar" aria-hidden="true">
+                        <span style={{ width: `${pod.pct}%` }} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 

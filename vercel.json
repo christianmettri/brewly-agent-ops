@@ -1,6 +1,8 @@
 {
   "rewrites": [
     { "source": "/companion", "destination": "/index.html" },
-    { "source": "/companion/", "destination": "/index.html" }
+    { "source": "/companion/", "destination": "/index.html" },
+    { "source": "/stage", "destination": "/index.html" },
+    { "source": "/stage/", "destination": "/index.html" }
   ]
 }

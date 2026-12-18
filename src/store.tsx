@@ -20,23 +20,29 @@ export function companionApp(): boolean {
   return typeof window !== 'undefined' && /^\/companion\/?$/.test(window.location.pathname)
 }
 
+export function stageApp(): boolean {
+  return typeof window !== 'undefined' && /^\/stage\/?$/.test(window.location.pathname)
+}
+
+function routedView(): AppState['view'] | null {
+  if (stageApp()) return 'stage'
+  if (companionApp()) return 'companion'
+  return null
+}
+
 function loadState(): AppState {
   const initial = createInitialState()
-  const forceCompanion = companionApp()
-  if (typeof sessionStorage === 'undefined') {
-    return forceCompanion ? { ...initial, view: 'companion' } : initial
-  }
+  const routed = routedView()
+  const withRoute = (state: AppState) => (routed ? { ...state, view: routed } : state)
+  if (typeof sessionStorage === 'undefined') return withRoute(initial)
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY)
-    if (!raw) return forceCompanion ? { ...initial, view: 'companion' } : initial
+    if (!raw) return withRoute(initial)
     const parsed = JSON.parse(raw) as { v?: number; state?: AppState }
-    if (parsed.v !== 1 || !parsed.state?.changelog || !Array.isArray(parsed.state.faqs)) {
-      return forceCompanion ? { ...initial, view: 'companion' } : initial
-    }
-    const restored = { ...initial, ...parsed.state, toast: null }
-    return forceCompanion ? { ...restored, view: 'companion' } : restored
+    if (parsed.v !== 1 || !parsed.state?.changelog || !Array.isArray(parsed.state.faqs)) return withRoute(initial)
+    return withRoute({ ...initial, ...parsed.state, toast: null })
   } catch {
-    return forceCompanion ? { ...initial, view: 'companion' } : initial
+    return withRoute(initial)
   }
 }
 

@@ -2,10 +2,12 @@ import { createBackend } from './backend'
 import {
   BASE_CHANGELOG,
   BASE_FAQS,
+  CHECKOUT_PRICE,
   classify,
   getScenario,
   INITIAL_FIRMWARE,
   INITIAL_NOTICE,
+  WITHDRAWAL_DAYS,
 } from './content'
 import type {
   AgentId,
@@ -68,6 +70,8 @@ export interface AppState {
   ticketSeq: number
   remote: RemoteState | null
   remotePublished: boolean
+  checkoutPrice: string
+  withdrawalDays: number
 }
 
 export type Action =
@@ -101,6 +105,8 @@ export function createInitialState(): AppState {
     ticketSeq: 1842,
     remote: null,
     remotePublished: false,
+    checkoutPrice: CHECKOUT_PRICE,
+    withdrawalDays: WITHDRAWAL_DAYS,
   }
 }
 
@@ -118,8 +124,10 @@ export function agentPhase(id: AgentId, state: AppState, ticket: Ticket | null):
   const revealed = new Set(ticket.revealed)
   const pending = pipeline?.pending ? steps[pipeline.index] : undefined
   if (pending?.agent === id) return 'working'
-  if (pipeline?.waitingFor === 'merge' && id === 'engineering') return 'hold'
-  if (pipeline?.waitingFor === 'reply' && id === 'docs') return 'hold'
+  if (pipeline?.waitingFor) {
+    const gateStep = steps.find((step) => step.gate === pipeline.waitingFor)
+    if (gateStep?.agent === id) return 'hold'
+  }
   if ([...revealed].some((stepId) => steps.find((step) => step.id === stepId)?.agent === id)) return 'done'
   return 'idle'
 }
@@ -145,7 +153,7 @@ export function reducer(state: AppState, action: Action): AppState {
         ...fresh,
         view: state.view === 'checkout' ? 'store' : state.view,
         speed: state.speed,
-        toast: 'Demo reset. The changelog is back to 1.2.0, and the tickets are cleared.',
+        toast: 'Demo reset. Checkout is €194 again, the withdrawal note is 7 days, and the tickets are cleared.',
       }
     }
     case 'SELECT': {
@@ -296,9 +304,13 @@ function commit(state: AppState, at: string): AppState {
   let deviceNotice = state.deviceNotice
   let changelogUnseen = state.changelogUnseen
   let toast = state.toast
+  let checkoutPrice = state.checkoutPrice
+  let withdrawalDays = state.withdrawalDays
 
   if (step.effect === 'publish') {
     const scenario = getScenario(ticket.scenario)
+    if (scenario.fix === 'price') checkoutPrice = '€149'
+    if (scenario.fix === 'withdrawal') withdrawalDays = 14
     const entry: ChangelogEntry = {
       version: scenario.release.version,
       date: scenario.release.date,
@@ -353,6 +365,8 @@ function commit(state: AppState, at: string): AppState {
     deviceNotice,
     changelogUnseen,
     toast,
+    checkoutPrice,
+    withdrawalDays,
     pipeline: {
       ...pipeline,
       index: nextIndex,

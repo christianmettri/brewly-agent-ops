@@ -32,6 +32,26 @@ export const PRESET_EMAIL: ScriptInput & { scenario: 'dst' } = {
   scenario: 'dst',
 }
 
+export const PRICE_EMAIL: ScriptInput & { scenario: 'price' } = {
+  source: 'email',
+  fromName: 'Mara Leitner',
+  fromEmail: 'mara.leitner@example.com',
+  subject: 'Charged €194 at checkout but page says €149',
+  body: 'Hi Brewly,\n\nThe product page says €149. The mock checkout total says €194. I stopped before paying. Can you make the checkout match the page?\n\nThanks,\nMara\nGraz',
+  device: 'Checkout',
+  scenario: 'price',
+}
+
+export const WITHDRAWAL_EMAIL: ScriptInput & { scenario: 'withdrawal' } = {
+  source: 'email',
+  fromName: 'Jonas Berger',
+  fromEmail: 'jonas.berger@example.com',
+  subject: "Your footer says 7-day withdrawal, isn't it 14?",
+  body: 'Hi Brewly,\n\nThe footer and the companion both say a 7-day withdrawal right. For an EU distance sale I thought that was 14 days. Which one is the demo meant to show?\n\nThanks,\nJonas\nLinz',
+  device: 'Storefront',
+  scenario: 'withdrawal',
+}
+
 export const AGENTS: { id: AgentId; name: string; role: string; letter: string }[] = [
   { id: 'support', name: 'Support & Triage', role: 'Classifies the report.', letter: 'S' },
   { id: 'engineering', name: 'Engineering', role: 'Proposes the fix and a pull request.', letter: 'E' },
@@ -281,6 +301,7 @@ export interface Scenario {
   triage: (t: ScriptInput) => string
   engineering: (t: ScriptInput) => string
   reply: (t: ScriptInput) => { subject: string; body: string }
+  fix?: 'price' | 'withdrawal'
 }
 
 export function greetingName(name: string): string {
@@ -579,6 +600,92 @@ export const SCENARIOS: Record<ScenarioKind, Scenario> = {
       body: `Hello ${greetingName(t.fromName)},\n\nThank you for the report from the ${t.device} unit.\n\nWe classed it as a stale next-brew line in the companion. Version 1.2.5 reloads the schedule when the brewer answers. The public note does not quote your message.\n\nThis reply stays in the demo and is not emailed.\n\nBrewly Support\nVienna`,
     }),
   },
+  price: {
+    kind: 'price',
+    tags: ['Checkout', 'Price', 'Copy', 'Sample data'],
+    fix: 'price',
+    diff: diff([
+      '--- a/src/content.ts',
+      '+++ b/src/content.ts',
+      '@@ -14,1 +14,1 @@',
+      "-export const CHECKOUT_PRICE = '€194'",
+      "+export const CHECKOUT_PRICE = '€149'",
+    ]),
+    pr: {
+      number: 189,
+      title: 'fix: mock checkout total matches the €149 product page',
+      files: ['src/content.ts'],
+    },
+    testPlan: [
+      'Open the product page and read €149.',
+      'Open mock checkout and expect the same total.',
+      'Expect no payment call.',
+    ],
+    checks: checks('The public note states the two prices and names no customer.'),
+    supply: 'No hardware change. The shelf price was never €194.',
+    funding: 'A label correction on a fictional checkout. No investor note.',
+    marketing: 'No post. The changelog sentence is the public line.',
+    release: {
+      version: '1.2.6',
+      date: '18 Dec 2026',
+      changelog: 'The mock checkout total now shows €149, the same price as the product page. No payment is taken.',
+      faqQ: 'Why did checkout show €194?',
+      faqA: 'The product page was €149 and the mock checkout label was €194. Version 1.2.6 shows €149 in both places. The checkout still takes no payment.',
+      docTitle: 'docs/checkout.md',
+      docBody: 'The product page and the mock checkout must show the same price. 1.2.6 sets the checkout total to €149. Reset demo restores the €194 label.',
+    },
+    triage: (t) =>
+      `Class: storefront copy, checkout price. Severity: high for a shopper reading the total. The product page says €149 and the mock checkout says €194. No payment was taken.\n\nAcknowledgement drafted, not sent:\n\n"Hello ${greetingName(t.fromName)} — we have the note that checkout showed €194 while the page showed €149. This note has not been sent."`,
+    engineering: () =>
+      'The product constant is €149. The checkout label is a separate planted string, €194. The pull request points the checkout total at €149. The product page does not change. Reset demo puts €194 back.',
+    reply: (t) => ({
+      subject: `Re: ${t.subject}`,
+      body: `Hello ${greetingName(t.fromName)},\n\nThank you for catching the total.\n\nThe product page showed €149 and the mock checkout showed €194. That was a planted label. The checkout now shows €149 as well. No payment was taken, and none will be.\n\nThis reply stays in the demo and is not emailed.\n\nBrewly Support\nVienna`,
+    }),
+  },
+  withdrawal: {
+    kind: 'withdrawal',
+    tags: ['Legal', 'Withdrawal', 'Copy', 'Sample data'],
+    fix: 'withdrawal',
+    diff: diff([
+      '--- a/src/content.ts',
+      '+++ b/src/content.ts',
+      '@@ -17,1 +17,1 @@',
+      '-export const WITHDRAWAL_DAYS = 7',
+      '+export const WITHDRAWAL_DAYS = 14',
+    ]),
+    pr: {
+      number: 190,
+      title: 'fix: footer and companion show a 14-day withdrawal note',
+      files: ['src/content.ts', 'src/views/Companion.tsx'],
+    },
+    testPlan: [
+      'Read the site footer.',
+      'Read the companion legal line.',
+      'Expect both to say 14 days.',
+    ],
+    checks: checks('The public note states 14 days and names no customer.'),
+    supply: 'No product change. This is storefront copy.',
+    funding: 'No investor note.',
+    marketing: 'No post. The changelog sentence is the public line.',
+    release: {
+      version: '1.2.7',
+      date: '18 Dec 2026',
+      changelog: 'The footer and the companion now note a 14-day withdrawal right for a real EU distance sale. This demo still forms no contract.',
+      faqQ: 'Is the withdrawal period 7 days or 14?',
+      faqA: 'A real EU distance contract for goods is generally 14 days. The demo footer and companion had said 7. Version 1.2.7 shows 14 in both places. Reset demo restores 7. No contract is formed here.',
+      docTitle: 'docs/withdrawal.md',
+      docBody: 'Show 14 days on the footer and in the companion. 1.2.7 does that. The figure is a note, not a contract. Reset demo restores the 7-day label.',
+    },
+    triage: (t) =>
+      `Class: legal copy, withdrawal period. GDPR & Compliance is leading. The footer and the companion say 7 days. For a real EU distance sale of goods the note should say 14. This demo still forms no contract.\n\nAcknowledgement drafted, not sent:\n\n"Hello ${greetingName(t.fromName)} — we have the note about the 7-day line. This acknowledgement has not been sent."`,
+    engineering: () =>
+      'The planted constant is 7. The footer and the companion both read it. The change sets the live note to 14 days in those two places. The legal explainer page already describes 14 days. Reset demo restores 7.',
+    reply: (t) => ({
+      subject: `Re: ${t.subject}`,
+      body: `Hello ${greetingName(t.fromName)},\n\nThank you for the question about the withdrawal line.\n\nThe footer and the companion said 7 days. For a real EU distance sale the note should say 14. Both now say 14. This demo still forms no contract, and the period does not start.\n\nThis reply stays in the demo and is not emailed.\n\nBrewly Support\nVienna`,
+    }),
+  },
 }
 
 export const SCENARIO_KINDS = Object.keys(SCENARIOS) as ScenarioKind[]
@@ -593,6 +700,8 @@ export function classify(text: string): ScenarioKind {
   if (/wi-?fi|offline|disconnect|router|reconnect/.test(t)) return 'wifi'
   if (/pod|refill|empty|level sensor|leaf was left|leaves left/.test(t)) return 'pod'
   if (/temperature|lukewarm|too hot|too cold|degrees|°c|oolong/.test(t)) return 'temp'
+  if (/€194|checkout total|charged/.test(t)) return 'price'
+  if (/withdrawal|7-day/.test(t)) return 'withdrawal'
   if (/schedule|late|early|timezone|time zone/.test(t)) return 'dst'
   return 'generic'
 }

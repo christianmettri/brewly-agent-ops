@@ -12,10 +12,13 @@ export function buildScript(ticket: ScriptInput): ScriptStep[] {
   const scenario = getScenario(ticket.scenario)
   const who = greetingName(ticket.fromName)
   const release = scenario.release
+  if (ticket.scenario === 'withdrawal') return withdrawalScript(ticket, scenario, who, release)
+
   const qa = runDstSuite()
   const qaLines = qa.rows
     .map((row) => `${row.ok ? 'PASS' : 'FAIL'} ${row.name} (got ${row.actual})`)
     .join('\n')
+  const dst = ticket.scenario === 'dst'
 
   return [
     {
@@ -40,10 +43,10 @@ export function buildScript(ticket: ScriptInput): ScriptStep[] {
     {
       id: 'qa',
       agent: 'qa',
-      working: 'QA is running the daylight-saving suite',
-      title: 'DST suite ran',
+      working: dst ? 'QA is running the daylight-saving suite' : 'QA is checking the fix',
+      title: dst ? 'DST suite ran' : 'Checks ran',
       kind: 'note',
-      body: `${qa.passed} passed, ${qa.failed} failed.\n${qaLines}`,
+      body: dst ? `${qa.passed} passed, ${qa.failed} failed.\n${qaLines}` : scenario.testPlan.join('\n'),
     },
     {
       id: 'gate-merge',
@@ -73,6 +76,64 @@ export function buildScript(ticket: ScriptInput): ScriptStep[] {
       gate: 'reply',
       ticketStatus: 'reply_drafted',
       body: `Publishing ${release.version}. ${release.changelog} The reply draft is below. Approving marks it sent inside this demo and does not transmit it.`,
+    },
+  ]
+}
+
+function withdrawalScript(
+  ticket: ScriptInput,
+  scenario: ReturnType<typeof getScenario>,
+  who: string,
+  release: ReturnType<typeof getScenario>['release'],
+): ScriptStep[] {
+  return [
+    {
+      id: 'triage',
+      agent: 'gdpr',
+      working: 'GDPR & Compliance is leading the withdrawal note',
+      title: 'Withdrawal note classified',
+      kind: 'legal',
+      ticketStatus: 'triaged',
+      tags: scenario.tags,
+      body: scenario.triage(ticket),
+    },
+    {
+      id: 'engineering',
+      agent: 'engineering',
+      working: 'Engineering is proposing the copy change',
+      title: 'Fix proposed',
+      kind: 'engineering',
+      ticketStatus: 'fix_proposed',
+      body: scenario.engineering(ticket),
+    },
+    {
+      id: 'qa',
+      agent: 'qa',
+      working: 'QA is checking the footer and the companion',
+      title: 'Copy check',
+      kind: 'note',
+      body: scenario.testPlan.join('\n'),
+    },
+    {
+      id: 'gate-merge',
+      agent: 'gdpr',
+      working: 'Waiting for release approval',
+      title: 'Merge and release need you',
+      kind: 'gate',
+      gate: 'merge',
+      ticketStatus: 'awaiting_release',
+      body: `Pull request #${scenario.pr.number} stays open: ${scenario.pr.title}. The footer and the companion stay on 7 days until you approve and Docs publishes.`,
+    },
+    {
+      id: 'docs',
+      agent: 'docs',
+      working: 'Docs & Release is writing the note and the reply',
+      title: `Changelog ${release.version} and reply draft`,
+      kind: 'docs',
+      effect: 'publish',
+      gate: 'reply',
+      ticketStatus: 'reply_drafted',
+      body: `Publishing ${release.version}. ${release.changelog} The reply for ${who} is below. Approving marks it sent inside this demo and does not transmit it.`,
     },
   ]
 }

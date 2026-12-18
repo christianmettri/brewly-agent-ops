@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { auditCorpus, classify, getScenario, PRESET_EMAIL, SCENARIO_KINDS } from './content'
+import {
+  auditCorpus,
+  CHECKOUT_PRICE,
+  classify,
+  getScenario,
+  PRESET_EMAIL,
+  PRICE_EMAIL,
+  SCENARIO_KINDS,
+  WITHDRAWAL_DAYS,
+  WITHDRAWAL_EMAIL,
+} from './content'
 import { createInitialState, reducer, type AppState } from './model'
 import type { TicketDraft } from './types'
 
@@ -109,6 +119,31 @@ describe('approval loop', () => {
       'you',
     ])
     expect(state.feed.map((item) => item.body).join('\n')).not.toContain('@')
+  })
+
+  it('corrects the checkout price and the withdrawal note only after release approval, and reset restores both bugs', () => {
+    let price = drive(start(PRICE_EMAIL))
+    expect(price.pipeline?.waitingFor).toBe('merge')
+    expect(price.checkoutPrice).toBe(CHECKOUT_PRICE)
+    price = reducer(price, { type: 'APPROVE', gate: 'merge', at: AT })
+    price = drive(price)
+    expect(price.checkoutPrice).toBe('€149')
+    expect(price.changelog[0]?.text).toMatch(/€149/)
+    expect(price.withdrawalDays).toBe(WITHDRAWAL_DAYS)
+
+    let days = drive(start(WITHDRAWAL_EMAIL))
+    expect(days.pipeline?.steps[0]?.agent).toBe('gdpr')
+    expect(days.pipeline?.steps.map((step) => step.gate).filter(Boolean)).toEqual(['merge', 'reply'])
+    expect(days.withdrawalDays).toBe(7)
+    days = reducer(days, { type: 'APPROVE', gate: 'merge', at: AT })
+    days = drive(days)
+    expect(days.withdrawalDays).toBe(14)
+    expect(days.checkoutPrice).toBe('€194')
+
+    const reset = reducer(days, { type: 'RESET' })
+    expect(reset.checkoutPrice).toBe('€194')
+    expect(reset.withdrawalDays).toBe(7)
+    expect(reset.tickets).toEqual([])
   })
 
   it('ignores an early approval and a second reply click', () => {

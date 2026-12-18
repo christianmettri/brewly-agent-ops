@@ -3,13 +3,14 @@ export type ViewId =
   | 'checkout'
   | 'companion'
   | 'ops'
+  | 'stage'
   | 'impressum'
   | 'privacy'
   | 'withdrawal'
 
 export type Speed = 'walk' | 'fast'
 
-export type ScenarioKind = 'dst' | 'wifi' | 'pod' | 'temp' | 'generic'
+export type ScenarioKind = 'dst' | 'wifi' | 'pod' | 'temp' | 'generic' | 'price' | 'withdrawal'
 
 export type AgentId = 'support' | 'engineering' | 'qa' | 'gdpr' | 'docs'
 

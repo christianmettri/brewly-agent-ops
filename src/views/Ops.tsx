@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { DiffBlock, formatClock } from '../components'
-import { AGENTS, getScenario, PRESET_EMAIL, STATUS_LABEL } from '../content'
+import { AGENTS, getScenario, PRESET_EMAIL, PRICE_EMAIL, STATUS_LABEL, WITHDRAWAL_EMAIL } from '../content'
 import { runDstSuite } from '../firmware/schedule'
 import { agentPhase, isRunning, type AgentPhase, type FeedItem } from '../model'
 import { useDemo } from '../store'
-import type { AgentId, RemoteState, Ticket } from '../types'
+import type { AgentId, RemoteState, Ticket, TicketDraft } from '../types'
 
 function remotePhase(id: AgentId, remote: RemoteState): AgentPhase {
   const ticket = remote.ticket
@@ -41,13 +41,13 @@ export function Ops() {
   const openCases = state.tickets.filter((item) => item.status !== 'resolved' && !item.queued).length + remoteOpen
   const lock = useRef(false)
 
-  function simulate() {
+  function openMail(ticket: TicketDraft) {
     if (lock.current) return
     lock.current = true
     window.setTimeout(() => {
       lock.current = false
     }, 700)
-    dispatch({ type: 'START', at: new Date().toISOString(), ticket: PRESET_EMAIL })
+    dispatch({ type: 'START', at: new Date().toISOString(), ticket })
   }
 
   function approve(gate: 'merge' | 'reply') {
@@ -74,10 +74,21 @@ export function Ops() {
           </p>
         </div>
         <div className="ops-actions">
-          <button type="button" className="simulate" data-testid="simulate-email" onClick={simulate}>
+          <button type="button" className="simulate" data-testid="simulate-email" onClick={() => openMail(PRESET_EMAIL)}>
             <span>{running ? 'Queue another sample email' : 'Simulate incoming customer email'}</span>
             <small>Preset bug: brew schedule fires an hour late after a daylight-saving change.</small>
           </button>
+          <div className="scenario-row" aria-label="Sample customer emails">
+            <button type="button" data-testid="scenario-dst" onClick={() => openMail(PRESET_EMAIL)}>
+              Brew an hour late
+            </button>
+            <button type="button" data-testid="scenario-price" onClick={() => openMail(PRICE_EMAIL)}>
+              Charged €194 at checkout but page says €149
+            </button>
+            <button type="button" data-testid="scenario-withdrawal" onClick={() => openMail(WITHDRAWAL_EMAIL)}>
+              Your footer says 7-day withdrawal, isn&apos;t it 14?
+            </button>
+          </div>
           <div className="speed" role="group" aria-label="Demo speed">
             <button
               type="button"

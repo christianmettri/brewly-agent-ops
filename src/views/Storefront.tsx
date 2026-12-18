@@ -229,7 +229,7 @@ function FaqRow({ item }: { item: FaqItem }) {
 }
 
 export function Checkout() {
-  const { dispatch } = useDemo()
+  const { state, dispatch } = useDemo()
   const [country, setCountry] = useState('Austria')
   const [agreed, setAgreed] = useState(false)
   const [done, setDone] = useState(false)
@@ -266,7 +266,7 @@ export function Checkout() {
             <p className="kicker">Order preview</p>
             <div className="line">
               <span>Brewly tea dispenser</span>
-              <span>{CHECKOUT.price}</span>
+              <span>{state.checkoutPrice}</span>
             </div>
             <div className="line">
               <span>VAT</span>
@@ -278,7 +278,7 @@ export function Checkout() {
             </div>
             <div className="line total">
               <span>Total</span>
-              <span>{CHECKOUT.price}</span>
+              <span data-testid="checkout-price">{state.checkoutPrice}</span>
             </div>
             <p className="fine">{CHECKOUT.lede}</p>
           </div>
