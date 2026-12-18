@@ -32,15 +32,8 @@ async function ensureTable(): Promise<void> {
 }
 
 async function load(): Promise<Slot> {
-  try {
-    return await readRow()
-  } catch (error) {
-    const code = error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : ''
-    const message = error instanceof Error ? error.message : ''
-    if (code !== '42P01' && !/does not exist/i.test(message)) throw error
-    await ensureTable()
-    return readRow()
-  }
+  await ensureTable()
+  return readRow()
 }
 
 async function save(slot: Slot): Promise<void> {

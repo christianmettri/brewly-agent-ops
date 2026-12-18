@@ -23,6 +23,19 @@ function run(steps: unknown[], extra: Record<string, unknown> = {}) {
   )
 }
 
+it('returns 401 for a post with no secret before the desk opens', async () => {
+  delete env.INBOUND_SECRET
+  const { POST } = await import('../../api/agent-run')
+  const res = await POST(
+    new Request('http://local/api/agent-run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ticket: { from: 'a', subject: 'b', body: 'c' } }),
+    }),
+  )
+  expect(res.status).toBe(401)
+})
+
 it('rejects a missing or wrong secret and ignores a forged approval', async () => {
   env.INBOUND_SECRET = 'test-secret'
   const denied = await postAgentRun(
