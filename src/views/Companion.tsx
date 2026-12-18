@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { PRESET_EMAIL, WITHDRAWAL_DAYS } from '../content'
+import { useEffect, useState } from 'react'
+import { WITHDRAWAL_DAYS } from '../content'
 import { alarmForSchedule, formatCivil } from '../firmware/schedule'
 import { useDemo } from '../store'
 
@@ -17,8 +17,6 @@ const PODS = [
   { name: 'Rooibos citrus', pct: 81, note: 'Later' },
   { name: 'Earl Grey', pct: 18, note: 'Refill soon' },
 ]
-
-const ROOMS = ['Kitchen', 'Studio', 'Office']
 
 export function Companion() {
   const { state } = useDemo()
@@ -40,8 +38,8 @@ export function Companion() {
         <p className="kicker">Companion app</p>
         <h1>The Kitchen unit, in the browser.</h1>
         <p className="lede">
-          This is the customer view of Brewly. Device status, brew schedules, pod levels, and a problem report. Filing a
-          report opens a support ticket for the agent team. Nothing is uploaded and no email is sent.
+          This is the customer view of Brewly. Device status, brew schedules, pod levels, and a problem report. Report a
+          problem opens a mail to the desk. It does not start a case on this phone.
         </p>
         <div className={`notice notice-${state.deviceNotice.tone}`}>
           <strong>{state.deviceNotice.title}</strong>
@@ -172,102 +170,17 @@ export function Companion() {
 }
 
 function ReportForm() {
-  const { dispatch } = useDemo()
-  const [text, setText] = useState('')
-  const [name, setName] = useState('Demo customer')
-  const [room, setRoom] = useState('Kitchen')
-  const [subject, setSubject] = useState('')
-  const [preset, setPreset] = useState(false)
-  const [error, setError] = useState('')
-  const lock = useRef(false)
-
-  function applyPreset() {
-    setText(PRESET_EMAIL.body)
-    setSubject(PRESET_EMAIL.subject)
-    setName(PRESET_EMAIL.fromName)
-    setRoom(PRESET_EMAIL.device)
-    setPreset(true)
-    setError('')
-  }
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    const body = text.trim()
-    if (body.length < 8) {
-      setError('Describe the problem in a few words. This stays in the browser.')
-      return
-    }
-    if (lock.current) return
-    lock.current = true
-    window.setTimeout(() => {
-      lock.current = false
-    }, 700)
-    const untouchedPreset = preset && body === PRESET_EMAIL.body
-    dispatch({
-      type: 'START',
-      at: new Date().toISOString(),
-      ticket: {
-        source: 'companion',
-        fromName: name,
-        fromEmail: untouchedPreset ? PRESET_EMAIL.fromEmail : 'customer@example.com',
-        subject: (untouchedPreset ? subject : subject.trim() || body.split('\n')[0]).slice(0, 90),
-        body,
-        device: room,
-        scenario: untouchedPreset ? 'dst' : undefined,
-      },
-    })
-  }
-
   return (
-    <form className="report" onSubmit={submit}>
+    <div className="report">
       <h2>Report a problem</h2>
-      <p className="fine">Creates a support ticket in Agent Ops. Not emailed. Not a real desk.</p>
-      <button type="button" className="btn-ghost" data-testid="use-preset" onClick={applyPreset}>
-        Use the daylight-saving example
-      </button>
-      <label>
-        Display name
-        <input
-          value={name}
-          autoComplete="off"
-          maxLength={40}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </label>
-      <label>
-        Which unit
-        <select value={room} onChange={(event) => setRoom(event.target.value)}>
-          {ROOMS.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        What happened
-        <textarea
-          value={text}
-          maxLength={600}
-          rows={6}
-          onChange={(event) => {
-            setText(event.target.value)
-            setError('')
-          }}
-        />
-      </label>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <p className="fine">Opens a mail to the desk. It does not start a case on this phone.</p>
       <a
         className="btn"
+        data-testid="report-problem"
         href="mailto:christianmettri@mail.grokbot.com?subject=Brewly%20brews%20an%20hour%20late&body=Hi%2C%20since%20the%20daylight-saving%20change%20my%20Kitchen%20unit%20(firmware%201.2.0)%20brews%20my%2007%3A30%20tea%20at%2008%3A30.%20Can%20you%20help%3F"
       >
         Report a problem
       </a>
-      <button type="submit" className="btn" data-testid="submit-report">
-        Submit report
-      </button>
-    </form>
+    </div>
   )
 }

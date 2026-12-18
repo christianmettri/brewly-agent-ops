@@ -37,7 +37,8 @@ export function Ops() {
       ? state.pipeline.steps[state.pipeline.index]
       : undefined
   const showLive = Boolean(pending && state.pipeline?.ticketId === ticket?.id)
-  const openCases = state.tickets.filter((item) => item.status !== 'resolved' && !item.queued).length
+  const remoteOpen = state.remote?.ticket && state.remote.ticket.status !== 'resolved' ? 1 : 0
+  const openCases = state.tickets.filter((item) => item.status !== 'resolved' && !item.queued).length + remoteOpen
   const lock = useRef(false)
 
   function simulate() {
@@ -98,7 +99,14 @@ export function Ops() {
             type="button"
             className="btn-ghost"
             data-testid="reset-demo"
-            onClick={() => dispatch({ type: 'RESET' })}
+            onClick={() => {
+              void fetch('/api/state', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ reset: true }),
+              }).catch(() => undefined)
+              dispatch({ type: 'RESET' })
+            }}
           >
             Reset demo
           </button>
@@ -150,6 +158,14 @@ export function Ops() {
 
         <section className="feed" aria-label="Activity">
           <div className="chips">
+            {state.remote?.ticket && (
+              <div className="chip-row">
+                <button type="button" aria-pressed={!ticket}>
+                  {state.remote.ticket.id}
+                  <small>{state.remote.ticket.status}</small>
+                </button>
+              </div>
+            )}
             {state.tickets.map((item) => (
               <div key={item.id} className="chip-row">
                 <button
@@ -348,8 +364,14 @@ function DeskRun() {
   if (!ticket || !gates) return null
   const qa = runDstSuite()
 
-  function decide(gate: 'merge' | 'reply') {
-    dispatch({ type: 'APPROVE_REMOTE', gate })
+  async function decide(gate: 'merge' | 'reply') {
+    const res = await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ gate }),
+    }).catch(() => null)
+    if (!res?.ok) return
+    dispatch({ type: 'APPLY_REMOTE', remote: await res.json() })
   }
 
   return (
@@ -381,10 +403,10 @@ function DeskRun() {
           <p className="prose">{ticket.reply_draft}</p>
         </article>
       )}
-      <button type="button" className="btn-approve" disabled={gates.merge !== 'pending'} onClick={() => decide('merge')}>
+      <button type="button" className="btn-approve" disabled={gates.merge !== 'pending'} onClick={() => void decide('merge')}>
         {gates.merge === 'approved' ? 'Merge approved' : 'Approve merge and release'}
       </button>
-      <button type="button" className="btn-approve" disabled={gates.reply !== 'pending'} onClick={() => decide('reply')}>
+      <button type="button" className="btn-approve" disabled={gates.reply !== 'pending'} onClick={() => void decide('reply')}>
         {gates.reply === 'approved' ? 'Reply approved' : 'Approve customer reply'}
       </button>
     </div>

@@ -1,9 +1,10 @@
-import { readdir, readFile } from 'node:fs/promises'
-import pg from 'pg'
+const databaseUrl = (process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED || '').trim()
+const cache = globalThis as unknown as { dbPool?: DbPool; dbLocal?: Promise<LocalDb> }
 
-const databaseUrl = process.env.DATABASE_URL?.trim() ?? ''
-const published = (process.env.CURSOR_APP_ID?.trim() ?? '') !== ''
-const cache = globalThis as unknown as { dbPool?: pg.Pool; dbLocal?: Promise<LocalDb> }
+interface DbPool {
+  query(text: string, params?: unknown[]): Promise<{ rows: unknown[] }>
+  on(event: 'error', listener: (error: unknown) => void): void
+}
 
 interface LocalDb {
   query<T>(text: string, params?: unknown[]): Promise<{ rows: T[] }>
@@ -13,13 +14,8 @@ interface LocalDb {
 }
 
 export async function sql<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
-  if (databaseUrl !== '') {
-    cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 1 })
-    return (await cache.dbPool.query(text, params)).rows as T[]
-  }
-  const building =
-    process.env.npm_lifecycle_event === 'build' || process.env.NEXT_PHASE === 'phase-production-build'
-  if (published && !building) {
+  if (databaseUrl !== '') return queryPostgres<T>(text, params)
+  if (process.env.NODE_ENV === 'production' && process.env.VITEST !== 'true') {
     throw new Error('DATABASE_URL is not set')
   }
   cache.dbLocal ??= startLocal().catch((error: unknown) => {
@@ -29,7 +25,20 @@ export async function sql<T = Record<string, unknown>>(text: string, params: unk
   return (await (await cache.dbLocal).query<T>(text, params)).rows
 }
 
+async function queryPostgres<T>(text: string, params: unknown[]): Promise<T[]> {
+  if (!cache.dbPool) {
+    const { default: pg } = await import('pg')
+    const pool = new pg.Pool({ connectionString: databaseUrl, max: 1, connectionTimeoutMillis: 8000 })
+    pool.on('error', () => {
+      cache.dbPool = undefined
+    })
+    cache.dbPool = pool
+  }
+  return (await cache.dbPool.query(text, params)).rows as T[]
+}
+
 async function startLocal(): Promise<LocalDb> {
+  const { readdir, readFile } = await import('node:fs/promises')
   const { PGlite } = await import('@electric-sql/pglite')
   const memory = process.env.VITEST === 'true' || process.env.NODE_ENV === 'production'
   const db = new PGlite(memory ? undefined : '.pglite')

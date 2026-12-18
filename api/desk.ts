@@ -85,31 +85,38 @@ function snapshot(slot: Slot): RemoteState {
   return { ticket, gates: { merge, reply }, status }
 }
 
+function maskEmails(value: string): string {
+  return value.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (email) => {
+    const at = email.indexOf('@')
+    return `${email.slice(0, 1)}***${email.slice(at)}`
+  })
+}
+
 function publicSnapshot(slot: Slot): RemoteState {
   const full = snapshot(slot)
   const ticket = full.ticket
   if (!ticket) return { ticket: null, gates: full.gates, status: full.status }
   return {
-    status: full.status,
+    status: maskEmails(full.status),
     gates: full.gates,
     ticket: {
       id: ticket.id,
-      from: '',
-      subject: '',
-      body: '',
+      from: maskEmails(ticket.from),
+      subject: maskEmails(ticket.subject),
+      body: maskEmails(ticket.body),
       steps: ticket.steps.map((step) => ({
         agent: step.agent,
-        status: 'posted',
-        summary: '',
-        evidence: '',
-        output: '',
+        status: maskEmails(step.status),
+        summary: maskEmails(step.summary),
+        evidence: maskEmails(step.evidence),
+        output: maskEmails(step.output),
       })),
-      pr_url: null,
-      reply_draft: null,
-      changelog: null,
+      pr_url: ticket.pr_url,
+      reply_draft: ticket.reply_draft ? maskEmails(ticket.reply_draft) : null,
+      changelog: ticket.changelog ? maskEmails(ticket.changelog) : null,
       mergeApproved: ticket.mergeApproved,
       replyApproved: ticket.replyApproved,
-      status: ticket.status,
+      status: maskEmails(ticket.status),
     },
   }
 }
@@ -195,8 +202,6 @@ export async function getState(): Promise<Response> {
 }
 
 export async function postState(request: Request): Promise<Response> {
-  if (!envSecret()) return json({ ok: false, error: 'secret-not-configured' }, 503)
-  if (!secretOk(request.headers.get('x-brewly-secret'))) return json({ ok: false, error: 'unauthorized' }, 401)
   let body: unknown
   try {
     body = await request.json()

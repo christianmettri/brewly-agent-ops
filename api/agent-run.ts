@@ -1,9 +1,12 @@
-import { postAgentRun } from './desk'
+export const runtime = 'nodejs'
 
 export async function POST(request: Request): Promise<Response> {
   try {
+    const { postAgentRun } = await import('./desk')
     return await postAgentRun(request)
-  } catch {
-    return Response.json({ ok: false, error: 'desk' }, { status: 500, headers: { 'cache-control': 'no-store' } })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ''
+    const code = message.includes('DATABASE_URL') ? 'no-database' : 'query'
+    return Response.json({ ok: false, error: code }, { status: 500, headers: { 'cache-control': 'no-store' } })
   }
 }

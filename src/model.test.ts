@@ -183,18 +183,18 @@ describe('approval loop', () => {
     expect(state.changelog.map((entry) => entry.version)).toEqual(['1.2.0', '1.1.0', '1.0.0'])
   })
 
-  it('keeps a posted approval in this browser when the shared desk has not recorded it', () => {
-    const remote = {
+  it('follows the shared desk onto the storefront and clears it when the desk is reset', () => {
+    const pending = {
       status: 'awaiting release approval',
       gates: { merge: 'pending' as const, reply: 'locked' as const },
       ticket: {
         id: 'BRL-2001',
-        from: '',
-        subject: '',
-        body: '',
+        from: 'l***@example.com',
+        subject: 'Brew is an hour late',
+        body: '07:30 poured at 08:30',
         steps: [
-          { agent: 'engineering' as const, status: 'posted', summary: '', evidence: '', output: '' },
-          { agent: 'docs' as const, status: 'posted', summary: '', evidence: '', output: '' },
+          { agent: 'engineering' as const, status: 'done', summary: 'fix', evidence: 'shift', output: 'once' },
+          { agent: 'docs' as const, status: 'done', summary: '1.2.1', evidence: 'note', output: 'draft' },
         ],
         pr_url: null,
         reply_draft: null,
@@ -204,13 +204,23 @@ describe('approval loop', () => {
         status: 'awaiting release approval',
       },
     }
-    let state = reducer(createInitialState(), { type: 'APPLY_REMOTE', remote })
+    let state = reducer(createInitialState(), { type: 'APPLY_REMOTE', remote: pending })
     expect(state.changelog.some((entry) => entry.version === '1.2.1')).toBe(false)
-    state = reducer(state, { type: 'APPROVE_REMOTE', gate: 'merge' })
-    expect(state.remote?.gates.merge).toBe('approved')
+    state = reducer(state, {
+      type: 'APPLY_REMOTE',
+      remote: {
+        ...pending,
+        status: 'release approved',
+        gates: { merge: 'approved', reply: 'locked' },
+        ticket: { ...pending.ticket, mergeApproved: true, status: 'release approved' },
+      },
+    })
     expect(state.changelog[0]?.version).toBe('1.2.1')
-    state = reducer(state, { type: 'APPLY_REMOTE', remote })
-    expect(state.remote?.gates.merge).toBe('approved')
-    expect(state.changelog.filter((entry) => entry.version === '1.2.1')).toHaveLength(1)
+    state = reducer(state, {
+      type: 'APPLY_REMOTE',
+      remote: { ticket: null, gates: { merge: 'locked', reply: 'locked' }, status: 'idle' },
+    })
+    expect(state.changelog.some((entry) => entry.version === '1.2.1')).toBe(false)
+    expect(state.firmware).toBe('1.2.0')
   })
 })

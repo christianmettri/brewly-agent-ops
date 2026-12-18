@@ -46,7 +46,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       }
     }
     void pull()
-    const id = window.setInterval(() => void pull(), 2000)
+    const id = window.setInterval(() => void pull(), 3000)
     return () => {
       stop = true
       window.clearInterval(id)
