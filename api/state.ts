@@ -21,7 +21,7 @@ export async function GET(): Promise<Response> {
   } catch (error) {
     return Response.json(EMPTY, {
       status: 200,
-      headers: { 'cache-control': 'no-store', 'x-brewly-desk': failureCode(error) },
+      headers: { 'cache-control': 'no-store', 'x-brewly-desk': failureCode(error), 'x-brewly-rev': '3' },
     })
   }
 }
