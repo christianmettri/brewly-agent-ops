@@ -12,11 +12,11 @@ Grok Bot is the agent brain. It reads support mail, runs the five roles, and pos
 
 ## Desk API
 
-`INBOUND_SECRET` is the only app secret (copy it from the Secrets card). Send it as the header `x-brewly-secret`.
+`INBOUND_SECRET` gates approve and reset only. Send it as the header `x-brewly-secret` on `POST /api/state`. Desk posts are open on purpose for this fictional demo.
 
-- `POST /api/agent-run` — body `{ ticket: { from, subject, body }, steps: [{ agent, status, summary, evidence, output }], pr_url?, reply_draft?, changelog? }`. `agent` is `support`, `engineering`, `qa`, `gdpr`, or `docs`. Creates or updates one ticket. Posted fields cannot approve a gate.
+- `POST /api/agent-run` — no secret. Body `{ ticket: { from, subject, body }, steps: [{ agent, status, summary, evidence, output }], pr_url?, reply_draft?, changelog? }`. `agent` is `support`, `engineering`, `qa`, `gdpr`, or `docs`. The body must be 20KB or smaller. There is one demo case, and a post overwrites that case. Each address can post 10 times a minute. Posted fields cannot approve a gate.
 - `GET /api/state` — case status and gate decisions (`locked`, `pending`, `approved`). Anyone can read it. The stored letter, sender, and reply draft are not included.
-- `POST /api/state` — same header as agent-run. Body `{ gate: "merge" | "reply" }` or `{ reset: true }`. Both screens read the shared case from `GET /api/state`.
+- `POST /api/state` — header `x-brewly-secret`. Body `{ gate: "merge" | "reply" }` or `{ reset: true }`. Both screens read the shared case from `GET /api/state`.
 
 QA counts on the desk come from `runDstSuite()` in the page. A posted “pass” does not change that count. Approving merge publishes changelog **1.2.1** on this browser’s store. Approving the reply marks it sent in the demo only.
 

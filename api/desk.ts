@@ -83,7 +83,29 @@ async function save(slot: Slot): Promise<void> {
   ])
 }
 
+const postHits = globalThis as unknown as { brewlyPostHits?: Map<string, number[]> }
+
+function clientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || ''
+  return forwarded.split(',')[0]?.trim() || 'local'
+}
+
+function allowPost(request: Request): boolean {
+  const now = Date.now()
+  const bag = (postHits.brewlyPostHits ??= new Map())
+  const ip = clientIp(request)
+  const recent = (bag.get(ip) ?? []).filter((at) => now - at < 60_000)
+  if (recent.length >= 10) {
+    bag.set(ip, recent)
+    return false
+  }
+  recent.push(now)
+  bag.set(ip, recent)
+  return true
+}
+
 export async function resetDesk(): Promise<void> {
+  postHits.brewlyPostHits?.clear()
   await load()
   await save({ seq: 2001, ticket: null })
 }
@@ -191,6 +213,7 @@ function prUrl(value: unknown): string | null {
 export async function postAgentRun(request: Request): Promise<Response> {
   const raw = await request.text()
   if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
+  if (!allowPost(request)) return json({ ok: false, error: 'rate' }, 429)
   let body: unknown
   try {
     body = JSON.parse(raw) as unknown

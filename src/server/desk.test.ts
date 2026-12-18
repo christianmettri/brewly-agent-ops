@@ -60,6 +60,21 @@ it('accepts the inbound secret when either side has surrounding whitespace', asy
   expect(res.status).not.toBe(401)
 })
 
+it('limits an address to 10 posts a minute and keeps a single case', async () => {
+  env.INBOUND_SECRET = 'test-secret'
+  await resetDesk()
+  const headers = { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' }
+  const body = JSON.stringify({ ticket: { from: 'a', subject: 'b', body: 'c' } })
+  for (let i = 0; i < 10; i += 1) {
+    const ok = await postAgentRun(new Request('http://local/api/agent-run', { method: 'POST', headers, body }))
+    expect(ok.status).toBe(200)
+  }
+  const blocked = await postAgentRun(new Request('http://local/api/agent-run', { method: 'POST', headers, body }))
+  expect(blocked.status).toBe(429)
+  const state = (await (await getState()).json()) as { ticket: { id: string } | null }
+  expect(state.ticket?.id).toBe('BRL-2001')
+})
+
 it('accepts a post with no secret', async () => {
   env.INBOUND_SECRET = 'test-secret'
   const { POST } = await import('../../api/agent-run')
