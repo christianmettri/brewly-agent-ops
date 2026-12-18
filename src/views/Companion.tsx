@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Plain } from '../components'
 import { PRESET_EMAIL } from '../content'
 import { alarmForSchedule, formatCivil } from '../firmware/schedule'
 import { useDemo } from '../store'
@@ -50,7 +51,9 @@ export function Companion() {
         </p>
         <div className={`notice notice-${state.deviceNotice.tone}`}>
           <strong>{state.deviceNotice.title}</strong>
-          <p>{state.deviceNotice.body}</p>
+          <p>
+            <Plain text={state.deviceNotice.body} />
+          </p>
         </div>
         <p className="fine">
           Firmware on this demo unit: {state.firmware}. On iPhone, open the full-screen companion and use Add to Home
@@ -82,7 +85,9 @@ export function Companion() {
                 <div className={`notice notice-${state.deviceNotice.tone}`}>
                   <strong>{state.deviceNotice.title}</strong>
                   <p>{warn ? 'Last pour 08:30 · scheduled 07:30' : 'Last pour 07:30 · on schedule'}</p>
-                  <p>{state.deviceNotice.body}</p>
+                  <p>
+            <Plain text={state.deviceNotice.body} />
+          </p>
                 </div>
                 <dl className="mini-stats">
                   <div>

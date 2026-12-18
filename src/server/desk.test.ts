@@ -86,6 +86,34 @@ it('limits the demo to 10 posts a minute and keeps a single case', async () => {
   expect(state.ticket?.id).toBe('BRL-2001')
 })
 
+it('stores plain text and drops the case after 30 minutes', async () => {
+  await postAgentRun(
+    new Request('http://local/api/agent-run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ticket: { from: 'a@example.com', subject: 'See https://evil.example/x', body: 'Hello <b>there</b> www.evil.example/y' },
+        steps: [{ agent: 'support', status: 'done', summary: '<script>alert(1)</script>', evidence: 'ok', output: 'note' }],
+        changelog: '1.2.1 <img src=x>',
+      }),
+    }),
+  )
+  const raw = await (await getState()).text()
+  expect(raw).not.toContain('https://')
+  expect(raw).not.toContain('www.')
+  expect(raw).not.toContain('<')
+  expect(raw).toContain('Hello')
+  expect(raw).toContain('there')
+  const real = Date.now
+  Date.now = () => real() + 31 * 60 * 1000
+  try {
+    const state = (await (await getState()).json()) as { ticket: unknown }
+    expect(state.ticket).toBeNull()
+  } finally {
+    Date.now = real
+  }
+})
+
 it('accepts a post with no secret', async () => {
   env.INBOUND_SECRET = 'test-secret'
   const { POST } = await import('../../api/agent-run')

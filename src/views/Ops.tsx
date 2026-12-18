@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { DiffBlock, formatClock } from '../components'
+import { DiffBlock, formatClock, Plain } from '../components'
 import { AGENTS, getScenario, PRESET_EMAIL, PRICE_EMAIL, STATUS_LABEL, WITHDRAWAL_EMAIL } from '../content'
 import { runDstSuite } from '../firmware/schedule'
 import { agentPhase, isRunning, type AgentPhase, type FeedItem } from '../model'
@@ -316,7 +316,10 @@ export function Ops() {
                 <li key={entry.version} className={entry.fresh ? 'fresh' : undefined}>
                   <strong>{entry.version}</strong>
                   {entry.fresh && <em className="just"> Just published</em>}
-                  <span className="mini-log-text"> {entry.text}</span>
+                  <span className="mini-log-text">
+                    {' '}
+                    <Plain text={entry.text} />
+                  </span>
                 </li>
               ))}
             </ol>
@@ -438,15 +441,23 @@ function DeskRun() {
       <p className="kicker">
         {ticket.id} · posted run · {ticket.status}
       </p>
-      <p className="fine">{ticket.from || sample.fromName}</p>
-      <h2>{ticket.subject || sample.subject}</h2>
-      <p className="prose">{ticket.body || sample.body}</p>
+      <p className="fine">
+        <Plain text={ticket.from || sample.fromName} />
+      </p>
+      <h2>
+        <Plain text={ticket.subject || sample.subject} />
+      </h2>
+      <p className="prose">
+        <Plain text={ticket.body || sample.body} />
+      </p>
       {(ticket.steps ?? []).map((step) => {
         const posted = [step.summary, step.evidence, step.output].map((part) => part?.trim()).filter(Boolean).join(' · ')
         return (
           <article key={step.agent} className="feed-item">
             <h3>{step.agent}</h3>
-            <p className="prose">{posted || scripted[step.agent] || ''}</p>
+            <p className="prose">
+              <Plain text={posted || scripted[step.agent] || ''} />
+            </p>
             {step.agent === 'qa' && (
               <p data-testid="qa-counts">
                 {qa.passed} passed, {qa.failed} failed. Counted by running the suite in this page.
@@ -460,7 +471,9 @@ function DeskRun() {
           <header>
             <span>{gates.reply === 'approved' ? 'Marked sent in this demo' : 'Draft · not sent'}</span>
           </header>
-          <p className="prose">{ticket.reply_draft || reply.body}</p>
+          <p className="prose">
+            <Plain text={ticket.reply_draft || reply.body} />
+          </p>
         </article>
       )}
       <button

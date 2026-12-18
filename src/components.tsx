@@ -1,3 +1,13 @@
+import { useEffect, useRef } from 'react'
+
+export function Plain({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.textContent = text
+  }, [text])
+  return <span ref={ref} />
+}
+
 export function PodMark() {
   return (
     <svg className="pod-mark" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">

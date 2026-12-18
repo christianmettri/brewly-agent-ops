@@ -22,6 +22,7 @@ interface RemoteTicket {
   mergeApproved: boolean
   replyApproved: boolean
   status: string
+  updatedAt?: number
 }
 
 interface RemoteState {
@@ -83,27 +84,42 @@ async function save(slot: Slot): Promise<void> {
   ])
 }
 
-const postClock = globalThis as unknown as { brewlyPostHits?: number[] }
+const postClock = globalThis as unknown as { brewlyPostHits?: number[]; brewlyPostByIp?: Record<string, number[]> }
+const CASE_MS = 30 * 60 * 1000
 
-function allowPost(): boolean {
+function clientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? ''
+  return (forwarded.split(',')[0] ?? '').trim().slice(0, 80) || 'local'
+}
+
+function allowPost(request: Request): boolean {
   const now = Date.now()
-  const recent = (postClock.brewlyPostHits ?? []).filter((at) => now - at < 60_000)
-  if (recent.length >= 10) {
-    postClock.brewlyPostHits = recent
+  const ip = clientIp(request)
+  const all = (postClock.brewlyPostHits ?? []).filter((at) => now - at < 60_000)
+  const byIp = postClock.brewlyPostByIp ?? {}
+  const mine = (byIp[ip] ?? []).filter((at) => now - at < 60_000)
+  if (all.length >= 10 || mine.length >= 10) {
+    postClock.brewlyPostHits = all
+    byIp[ip] = mine
+    postClock.brewlyPostByIp = byIp
     return false
   }
-  recent.push(now)
-  postClock.brewlyPostHits = recent
+  all.push(now)
+  mine.push(now)
+  postClock.brewlyPostHits = all
+  byIp[ip] = mine
+  postClock.brewlyPostByIp = byIp
   return true
 }
 
 export async function resetDesk(): Promise<void> {
   postClock.brewlyPostHits = []
+  postClock.brewlyPostByIp = {}
   await load()
   await save({ seq: 2001, ticket: null })
 }
 
-function clean(value: unknown, max: number): string {
+function clip(value: unknown, max: number): string {
   return String(value ?? '')
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -111,10 +127,32 @@ function clean(value: unknown, max: number): string {
     .slice(0, max)
 }
 
+function clean(value: unknown, max: number): string {
+  return clip(
+    String(value ?? '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/[<>]/g, ' ')
+      .replace(/https?:\/\/\S+/gi, ' ')
+      .replace(/\bwww\.\S+/gi, ' '),
+    max,
+  )
+}
+
+async function live(): Promise<Slot> {
+  const slot = await load()
+  const ticket = slot.ticket
+  if (!ticket) return slot
+  const at = typeof ticket.updatedAt === 'number' ? ticket.updatedAt : 0
+  if (Date.now() - at <= CASE_MS) return slot
+  const cleared = { seq: slot.seq, ticket: null }
+  await save(cleared)
+  return cleared
+}
+
 function json(body: unknown, status = 200, desk: string = storeKind()): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '14' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '15' },
   })
 }
 
@@ -163,10 +201,12 @@ function publicSnapshot(slot: Slot): RemoteState {
   const full = snapshot(slot)
   const ticket = full.ticket
   if (!ticket) return full
+  const shown = { ...ticket }
+  delete shown.updatedAt
   return {
     ...full,
     ticket: {
-      ...ticket,
+      ...shown,
       from: maskSender(ticket.from),
       subject: maskEmails(ticket.subject),
       body: maskEmails(ticket.body),
@@ -193,7 +233,7 @@ function derive(ticket: RemoteTicket): string {
 }
 
 function prUrl(value: unknown): string | null {
-  const text = clean(value, 300)
+  const text = clip(value, 300)
   if (!text) return null
   if (!/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/\d+\/?$/.test(text)) return null
   return text
@@ -202,7 +242,7 @@ function prUrl(value: unknown): string | null {
 export async function postAgentRun(request: Request): Promise<Response> {
   const raw = await request.text()
   if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
-  if (!allowPost()) return json({ ok: false, error: 'rate' }, 429)
+  if (!allowPost(request)) return json({ ok: false, error: 'rate' }, 429)
   let body: unknown
   try {
     body = JSON.parse(raw) as unknown
@@ -230,7 +270,7 @@ export async function postAgentRun(request: Request): Promise<Response> {
       })
     }
   }
-  const current = await load()
+  const current = await live()
   const same = current.ticket && current.ticket.from === from && current.ticket.subject === subject ? current.ticket : null
   const ticket: RemoteTicket = same ?? {
     id: `BRL-${current.seq}`,
@@ -254,6 +294,7 @@ export async function postAgentRun(request: Request): Promise<Response> {
   if (typeof record?.reply_draft === 'string') ticket.reply_draft = clean(record.reply_draft, 1200) || null
   if (typeof record?.changelog === 'string') ticket.changelog = clean(record.changelog, 200) || null
   ticket.status = derive(ticket)
+  ticket.updatedAt = Date.now()
   current.ticket = ticket
   await save(current)
   return json({ ok: true, ...publicSnapshot(current) })
@@ -261,14 +302,14 @@ export async function postAgentRun(request: Request): Promise<Response> {
 
 export async function getState(): Promise<Response> {
   try {
-    return json(publicSnapshot(await load()))
+    return json(publicSnapshot(await live()))
   } catch (error) {
     return json({ ticket: null, gates: { merge: 'locked', reply: 'locked' }, status: 'idle' }, 200, shortError(error))
   }
 }
 
 export async function postState(request: Request): Promise<Response> {
-  if (!allowPost()) return json({ ok: false, error: 'rate' }, 429)
+  if (!allowPost(request)) return json({ ok: false, error: 'rate' }, 429)
   const raw = await request.text()
   if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
   let body: unknown
@@ -282,7 +323,7 @@ export async function postState(request: Request): Promise<Response> {
     await resetDesk()
     return json(publicSnapshot(await load()))
   }
-  const current = await load()
+  const current = await live()
   const ticket = current.ticket
   if (!ticket) return json({ ok: false, error: 'no-ticket' }, 404)
   if (record.gate === 'merge') {
@@ -294,6 +335,7 @@ export async function postState(request: Request): Promise<Response> {
     return json({ ok: false, error: 'gate' }, 400)
   }
   ticket.status = derive(ticket)
+  ticket.updatedAt = Date.now()
   await save(current)
   return json({ ok: true, ...publicSnapshot(current) })
 }

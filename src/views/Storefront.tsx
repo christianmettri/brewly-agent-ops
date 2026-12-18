@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { DeviceArt } from '../components'
+import { DeviceArt, Plain } from '../components'
 import { BAYS, BOX, CHECKOUT, FEATURES, HERO, REVIEWS, SPECS, STEPS } from '../content'
 import { useDemo } from '../store'
 import type { FaqItem } from '../types'
@@ -192,7 +192,9 @@ export function Storefront() {
                   <span>{entry.date}</span>
                   {entry.fresh && <em className="just">Just published</em>}
                 </div>
-                <p>{entry.text}</p>
+                <p>
+                  <Plain text={entry.text} />
+                </p>
                 {entry.docBody && (
                   <div className="doc-snippet">
                     <span>{entry.docTitle}</span>
