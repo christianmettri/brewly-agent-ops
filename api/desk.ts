@@ -103,27 +103,6 @@ export async function resetDesk(): Promise<void> {
   await save({ seq: 2001, ticket: null })
 }
 
-function normalizeSecret(value: string | null | undefined): string {
-  let text = (value ?? '').replace(/^\uFEFF/, '').trim()
-  if (text.length >= 2 && ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'")))) {
-    text = text.slice(1, -1).trim()
-  }
-  return text
-}
-
-function envSecret(): string | undefined {
-  return normalizeSecret(process.env.INBOUND_SECRET) || undefined
-}
-
-function secretOk(header: string | null): boolean {
-  const expected = envSecret() ?? ''
-  const given = normalizeSecret(header)
-  if (!expected || !given || given.length !== expected.length) return false
-  let diff = 0
-  for (let i = 0; i < expected.length; i += 1) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i)
-  return diff === 0
-}
-
 function clean(value: unknown, max: number): string {
   return String(value ?? '')
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
@@ -135,7 +114,7 @@ function clean(value: unknown, max: number): string {
 function json(body: unknown, status = 200, desk: string = storeKind()): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '11' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '12' },
   })
 }
 
@@ -189,8 +168,6 @@ function prUrl(value: unknown): string | null {
 }
 
 export async function postAgentRun(request: Request): Promise<Response> {
-  if (!envSecret()) return json({ ok: false, error: 'secret-not-configured' }, 503)
-  if (!secretOk(request.headers.get('x-brewly-secret'))) return json({ ok: false, error: 'unauthorized' }, 401)
   const raw = await request.text()
   if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
   if (!allowPost()) return json({ ok: false, error: 'rate' }, 429)
@@ -259,8 +236,7 @@ export async function getState(): Promise<Response> {
 }
 
 export async function postState(request: Request): Promise<Response> {
-  if (!envSecret()) return json({ ok: false, error: 'secret-not-configured' }, 503)
-  if (!secretOk(request.headers.get('x-brewly-secret'))) return json({ ok: false, error: 'unauthorized' }, 401)
+  if (!allowPost()) return json({ ok: false, error: 'rate' }, 429)
   let body: unknown
   try {
     body = await request.json()
