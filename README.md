@@ -4,7 +4,7 @@
 
 Live demo: **https://brewly.apps.grok.bot** · [Companion app /companion](https://brewly.apps.grok.bot/companion) · [Stage split view /stage](https://brewly.apps.grok.bot/stage) · Agent Ops is in the top navigation.
 
-Daylight-saving fix, changelog 1.2.1: [branch `fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) · [compare with main](https://github.com/christianmettri/brewly-agent-ops/compare/main...fix/dst-1.2.1). On that branch `npm test` is green (18 passed). This demo branch keeps the bug planted, so its DST test stays red until that fix lands.
+Daylight-saving fix, changelog 1.2.1: [branch `fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) · [compare with main](https://github.com/christianmettri/brewly-agent-ops/compare/main...fix/dst-1.2.1). On that branch `npm test` is green: **18 passed (18)**. This demo branch keeps the bug planted, so its DST test stays red until that fix lands.
 
 > Brewly is a **fictional** EU smart loose-leaf tea dispenser (€149 incl. VAT, Vienna), invented for the Grok Build (Cursor) Hackathon Vienna on 18 Dec 2026. The checkout takes no payment and **no email is ever sent automatically**. Built and presented solo by Christian Mettri.
 
@@ -37,7 +37,41 @@ A Grok Bot routine outside this repo can also post the same case to the desk. Th
 
 ---
 
-## 2. Architecture
+## 2. Judge self-test: verify one real bug in 3 minutes
+
+You don't need us. Every step below runs against the public repo and the live app.
+
+**A. Watch the agents (browser, 1 min)**
+1. Open https://brewly.apps.grok.bot → **Agent Ops** → **Run the demo**.
+2. Watch Support & Triage → Engineering → QA → GDPR & Compliance → Docs & Release. It stops at **Approve merge and release** and **Approve customer reply**; click both.
+3. Open the **Store**: changelog now shows **1.2.1**; the case shows **Resolved**. **Reset demo** puts it back.
+
+**B. Reproduce the real bug in code (terminal, 2 min)**
+```bash
+git clone https://github.com/christianmettri/brewly-agent-ops && cd brewly-agent-ops
+npm ci
+npx vitest run src/firmware/schedule.test.ts   # RED: expects a 07:30 brew, gets 08:30 after the DST change
+git checkout fix/dst-1.2.1
+npm test                                         # GREEN: Tests  18 passed (18)
+git diff main..fix/dst-1.2.1 -- src/firmware     # the actual fix, a few lines in schedule.ts
+```
+The pull request from `fix/dst-1.2.1` into `main` is the Engineering agent's output; it is deliberately **not merged**, because merging is a human gate.
+
+**C. Check the human gate is real, not just a button (terminal, 30 s)**
+```bash
+curl -s https://brewly.apps.grok.bot/api/state            # public view only. With no open case: status "idle", both gates locked, ticket null. A live case adds id, status, agent names, and a short label. No message, sender, or reply.
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://brewly.apps.grok.bot/api/agent-run \
+  -H "content-type: application/json" -d '{}'              # 401: agents and gates can't be driven without the founder key
+```
+
+**D. Two more planted bugs for the agents to find**
+- Checkout total says **€194**, product page says **€149** (`src/content.ts`, `CHECKOUT_PRICE`).
+- Footer says **7-day** withdrawal; EU law requires **14 days** (`src/content.ts`, `WITHDRAWAL_DAYS`).
+Both appear as waiting cases in Agent Ops.
+
+---
+
+## 3. Architecture
 
 ```mermaid
 flowchart LR
@@ -75,7 +109,7 @@ flowchart LR
 
 ---
 
-## 3. Agent pipeline
+## 4. Agent pipeline
 
 | # | Role | Input | Output | Gate after? |
 |---|---|---|---|---|
@@ -90,7 +124,7 @@ The orchestrator is plain code, not a sixth agent (`src/views/Ops.tsx`: "The orc
 
 ---
 
-## 4. Why human gates matter
+## 5. Why human gates matter
 
 1. **Accountability stays with the founder.** What ships to devices and what is said to customers are the two decisions with legal and reputational weight. The agents prepare both, and the founder signs off.
 2. **Gates are enforced, not decorative.** The server only unlocks merge after Engineering posts, and only unlocks reply after merge is approved and a draft exists. A missing or wrong desk key is rejected (`api/desk.ts`, `postState`; `src/server/desk.test.ts`).
@@ -99,7 +133,7 @@ The orchestrator is plain code, not a sixth agent (`src/views/Ops.tsx`: "The orc
 
 ---
 
-## 5. Two-minute demo walkthrough
+## 6. Two-minute demo walkthrough
 
 | Time | Screen | What happens |
 |---|---|---|
@@ -122,7 +156,7 @@ The orchestrator is plain code, not a sixth agent (`src/views/Ops.tsx`: "The orc
 
 ---
 
-## 6. How Grok Build was used
+## 7. How Grok Build was used
 
 1. **Builder.** Grok Build (Cursor cloud agent) created and iterated the whole app: React + Vite front end, serverless desk API, Postgres storage, PGlite local fallback, Vitest suite and CI workflow. See `git log`.
 2. **Engineering agent.** The Engineering role's fix is the branch [`fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/compare/main...fix/dst-1.2.1), changelog 1.2.1. On that branch the DST test passes.
@@ -131,7 +165,7 @@ The orchestrator is plain code, not a sixth agent (`src/views/Ops.tsx`: "The orc
 
 ---
 
-## 7. Run locally and test
+## 8. Run locally and test
 
 ```bash
 npm install
@@ -141,8 +175,8 @@ npm run build      # tsc --noEmit && vite build && node scripts/migrate.mjs
 npm run preview
 ```
 
-- `npm test` on this demo branch is **expected to fail one test** while the DST bug is planted: `src/firmware/schedule.test.ts` expects 07:30 and gets 08:30. Checked on this commit: **1 failed, 17 passed (18 tests)**.
-- On [`fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) the same command is green: **18 passed**.
+- `npm test` on this demo branch is **expected to fail one test** while the DST bug is planted: `src/firmware/schedule.test.ts` expects 07:30 and gets 08:30. Checked on this commit, the `Tests` line is **1 failed | 17 passed (18)**.
+- On [`fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) the same command is green. The `Tests` line is **18 passed (18)**.
 - Run everything except the planted failure: `npx vitest run --exclude src/firmware/schedule.test.ts`
 - The desk API stores data in embedded PGlite locally when no `DATABASE_URL` is set (`api/db.ts`).
 - CI: `.github/workflows/test.yml` runs `npm ci && npm test` on every push and pull request. On this branch it stays red until the DST fix lands. That red run is the QA evidence. The fix branch is the green run.
@@ -158,7 +192,7 @@ npm run preview
 
 ---
 
-## 8. Repo map
+## 9. Repo map
 
 ```
 api/
@@ -192,7 +226,7 @@ vercel.json           Function bundling + /companion and /stage rewrites
 
 ---
 
-## 9. Safety and EU compliance
+## 10. Safety and EU compliance
 
 1. **Fictional and labelled.** A banner on every page, the FAQ and the Impressum say Brewly is fictional (`src/App.tsx`, `src/content.ts`).
 2. **No payment.** The mock checkout asks for no card, name or address (`src/content.ts`, `CHECKOUT`).
@@ -206,7 +240,7 @@ vercel.json           Function bundling + /companion and /stage rewrites
 
 ---
 
-## 10. What's real vs simulated (honest)
+## 11. What's real vs simulated (honest)
 
 | Part | Status |
 |---|---|
@@ -225,7 +259,7 @@ vercel.json           Function bundling + /companion and /stage rewrites
 
 ---
 
-## 11. Roadmap
+## 12. Roadmap
 
 1. **More roles:** marketing, supply chain and funding agents on the same desk and gates.
 2. **Send after approval:** deliver the approved reply through the founder's mail, with the customer in control, plus an audit log of every gate decision.
