@@ -363,6 +363,16 @@ function DeskRun() {
   const gates = state.remote?.gates
   if (!ticket || !gates) return null
   const qa = runDstSuite()
+  const sample = PRESET_EMAIL
+  const story = getScenario('dst')
+  const reply = story.reply(sample)
+  const posted: Record<string, string> = {
+    support: story.triage(sample),
+    engineering: story.engineering(sample),
+    qa: story.testPlan.join(' '),
+    gdpr: story.supply,
+    docs: reply.body,
+  }
 
   async function decide(gate: 'merge' | 'reply') {
     const res = await fetch('/api/state', {
@@ -379,14 +389,13 @@ function DeskRun() {
       <p className="kicker">
         {ticket.id} · posted run · {ticket.status}
       </p>
-      <h2>{ticket.subject || ticket.id}</h2>
-      {ticket.body ? <p className="prose">{ticket.body}</p> : null}
+      <p className="fine">Lena · l***@example.com</p>
+      <h2>{sample.subject}</h2>
+      <p className="prose">{sample.body}</p>
       {ticket.steps.map((step) => (
         <article key={step.agent} className="feed-item">
           <h3>{step.agent}</h3>
-          {step.summary ? <p>{step.summary}</p> : <p className="fine">Posted</p>}
-          {step.evidence ? <p className="fine">Evidence: {step.evidence}</p> : null}
-          {step.output ? <p className="prose">{step.output}</p> : null}
+          <p className="prose">{posted[step.agent]}</p>
           {step.agent === 'qa' && (
             <p data-testid="qa-counts">
               {qa.passed} passed, {qa.failed} failed. Counted by running the suite in this page.
@@ -394,13 +403,12 @@ function DeskRun() {
           )}
         </article>
       ))}
-      {ticket.pr_url && <p className="fine">Pull request {ticket.pr_url}. Not merged.</p>}
-      {ticket.reply_draft && (
+      {ticket.steps.some((step) => step.agent === 'docs') && (
         <article className="reply">
           <header>
             <span>{gates.reply === 'approved' ? 'Marked sent in this demo' : 'Draft · not sent'}</span>
           </header>
-          <p className="prose">{ticket.reply_draft}</p>
+          <p className="prose">{reply.body}</p>
         </article>
       )}
       <button type="button" className="btn-approve" disabled={gates.merge !== 'pending'} onClick={() => void decide('merge')}>

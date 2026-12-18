@@ -93,57 +93,31 @@ function snapshot(slot: Slot): RemoteState {
   return { ticket, gates: { merge, reply }, status }
 }
 
-function emailPattern(): RegExp {
-  return /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
-}
-
-function maskEmail(email: string): string {
-  const at = email.indexOf('@')
-  if (at <= 0) return '***'
-  return `${email.slice(0, 1)}***${email.slice(at)}`
-}
-
-function maskEmails(value: string): string {
-  return value.replace(emailPattern(), (email) => maskEmail(email))
-}
-
-function publicFrom(from: string): string {
-  const email = from.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/)
-  const maskedEmail = email ? maskEmail(email[0]) : ''
-  const first = from
-    .replace(emailPattern(), ' ')
-    .replace(/[<>()"']/g, ' ')
-    .split(/\s+/)
-    .find((word) => /^[A-Za-z][A-Za-z'-]*$/.test(word))
-  if (first && maskedEmail) return `${first} · ${maskedEmail}`
-  return maskedEmail || first || 'Customer'
-}
-
 function publicSnapshot(slot: Slot): RemoteState {
   const full = snapshot(slot)
   const ticket = full.ticket
   if (!ticket) return { ticket: null, gates: full.gates, status: full.status }
   return {
-    status: maskEmails(full.status),
+    status: full.status,
     gates: full.gates,
     ticket: {
       id: ticket.id,
-      from: publicFrom(ticket.from),
-      subject: maskEmails(ticket.subject),
-      body: maskEmails(ticket.body),
+      from: 'Demo',
+      subject: 'Shared case',
+      body: '',
       steps: ticket.steps.map((step) => ({
         agent: step.agent,
-        status: maskEmails(step.status),
-        summary: maskEmails(step.summary),
-        evidence: maskEmails(step.evidence),
-        output: maskEmails(step.output),
+        status: 'posted',
+        summary: '',
+        evidence: '',
+        output: '',
       })),
-      pr_url: ticket.pr_url,
-      reply_draft: ticket.reply_draft ? maskEmails(ticket.reply_draft) : null,
-      changelog: ticket.changelog ? maskEmails(ticket.changelog) : null,
+      pr_url: null,
+      reply_draft: null,
+      changelog: null,
       mergeApproved: ticket.mergeApproved,
       replyApproved: ticket.replyApproved,
-      status: maskEmails(ticket.status),
+      status: full.status,
     },
   }
 }
