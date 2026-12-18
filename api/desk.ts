@@ -1,4 +1,3 @@
-import { sql } from './db'
 import type { AgentId, RemoteState, RemoteStep, RemoteTicket } from '../src/types'
 
 const AGENTS: AgentId[] = ['support', 'engineering', 'qa', 'gdpr', 'docs']
@@ -8,55 +7,19 @@ interface Slot {
   ticket: RemoteTicket | null
 }
 
-async function readRow(): Promise<Slot> {
-  const rows = await sql<{ seq: number | string; ticket: string | null }>(
-    `select seq, ticket from brewly_desk where id = 1`,
-  )
-  const row = rows[0]
-  let ticket: RemoteTicket | null = null
-  if (row?.ticket) {
-    ticket = typeof row.ticket === 'string' ? (JSON.parse(row.ticket) as RemoteTicket) : row.ticket
-  }
-  return { seq: Number(row?.seq ?? 2001), ticket }
+const memory = globalThis as unknown as { brewlyDesk?: Slot }
+
+function load(): Slot {
+  memory.brewlyDesk ??= { seq: 2001, ticket: null }
+  return memory.brewlyDesk
 }
 
-async function ensureTable(): Promise<void> {
-  await sql(
-    `create table if not exists brewly_desk (
-      id integer primary key,
-      seq integer not null,
-      ticket text
-    )`,
-  )
-  await sql(`insert into brewly_desk (id, seq, ticket) values (1, 2001, null) on conflict (id) do nothing`)
-}
-
-function missingTable(error: unknown): boolean {
-  const code = error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : ''
-  const message = error instanceof Error ? error.message : ''
-  return code === '42P01' || /does not exist|undefined_table/i.test(message)
-}
-
-async function load(): Promise<Slot> {
-  try {
-    return await readRow()
-  } catch (error) {
-    if (!missingTable(error)) throw error
-    await ensureTable()
-    return readRow()
-  }
-}
-
-async function save(slot: Slot): Promise<void> {
-  await sql(`update brewly_desk set seq = $1, ticket = $2 where id = 1`, [
-    slot.seq,
-    slot.ticket ? JSON.stringify(slot.ticket) : null,
-  ])
+function save(slot: Slot): void {
+  memory.brewlyDesk = slot
 }
 
 export async function resetDesk(): Promise<void> {
-  await load()
-  await save({ seq: 2001, ticket: null })
+  save({ seq: 2001, ticket: null })
 }
 
 function normalizeSecret(value: string | null | undefined): string {
@@ -91,7 +54,7 @@ function clean(value: unknown, max: number): string {
 function json(body: unknown, status = 200): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': 'postgres', 'x-brewly-rev': '3' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': 'memory', 'x-brewly-rev': '4' },
   })
 }
 
