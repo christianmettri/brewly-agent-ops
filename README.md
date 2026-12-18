@@ -14,6 +14,8 @@ Daylight-saving fix, changelog 1.2.1: [branch `fix/dst-1.2.1`](https://github.co
 
 **Our goal is a company that AI agents run end to end, while the human founder only takes the decisions that carry real risk.** Support, engineering, QA, compliance, docs and releases are all agent jobs. The founder works as a board of one: they set the direction and approve the high-stakes moments (shipping firmware to devices, speaking to customers). Brewly is the first working slice of that: a real customer email goes through an AI team to a tested fix and a drafted reply, and only two clicks from a human are needed. The same pattern scales to the rest of a hardware company.
 
+**Roadmap, not built.** The goal is a company where AI agents handle the day-to-day across every channel, so the founder can focus on product and strategy and only decides what is risky.
+
 **Brewly is a placeholder product.** The tea dispenser is fictional and only stands in for any connected hardware product: the agent team, gates and desk work the same for any device. Roles we can add with the same pattern:
 - **Firmware agent:** builds, tests and stages OTA firmware updates, with the release gate in front of devices.
 - **CAD / mechanical agent:** edits parametric CAD models (for example through Fusion's API) and exports parts for 3D-printed prototypes.
@@ -285,3 +287,4 @@ vercel.json           Function bundling + /companion and /stage rewrites
 1. **More roles:** marketing, supply chain and funding agents on the same desk and gates.
 2. **Send after approval:** deliver the approved reply through the founder's mail, with the customer in control, plus an audit log of every gate decision.
 3. **Multi-case and multi-product:** a real inbox of parallel cases with per-case cards, and several products per company.
+4. **FUTURE — Social listening agent (roadmap, not built):** watches Google reviews, X, Reddit and App Store / Google Play reviews for complaints about the product, opens them as cases in Agent Ops like an email, and drafts public replies that still wait for the founder's Approve reply gate.
