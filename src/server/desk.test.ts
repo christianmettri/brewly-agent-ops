@@ -47,6 +47,19 @@ it('masks a full sender and still shows the message, steps, and draft', async ()
   expect(raw).not.toContain('gmail.com')
 })
 
+it('accepts the inbound secret when either side has surrounding whitespace', async () => {
+  env.INBOUND_SECRET = 'test-secret\n'
+  const { POST } = await import('../../api/agent-run')
+  const res = await POST(
+    new Request('http://local/api/agent-run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': ' test-secret ' },
+      body: '{}',
+    }),
+  )
+  expect(res.status).not.toBe(401)
+})
+
 it('returns 401 for a post with no secret before the desk opens', async () => {
   env.INBOUND_SECRET = 'test-secret'
   const { POST } = await import('../../api/agent-run')

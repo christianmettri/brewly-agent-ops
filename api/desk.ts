@@ -31,9 +31,20 @@ async function ensureTable(): Promise<void> {
   await sql(`insert into brewly_desk (id, seq, ticket) values (1, 2001, null) on conflict (id) do nothing`)
 }
 
+function missingTable(error: unknown): boolean {
+  const code = error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : ''
+  const message = error instanceof Error ? error.message : ''
+  return code === '42P01' || /does not exist|undefined_table/i.test(message)
+}
+
 async function load(): Promise<Slot> {
-  await ensureTable()
-  return readRow()
+  try {
+    return await readRow()
+  } catch (error) {
+    if (!missingTable(error)) throw error
+    await ensureTable()
+    return readRow()
+  }
 }
 
 async function save(slot: Slot): Promise<void> {
@@ -48,15 +59,24 @@ export async function resetDesk(): Promise<void> {
   await save({ seq: 2001, ticket: null })
 }
 
+function normalizeSecret(value: string | null | undefined): string {
+  let text = (value ?? '').replace(/^\uFEFF/, '').trim()
+  if (text.length >= 2 && ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'")))) {
+    text = text.slice(1, -1).trim()
+  }
+  return text
+}
+
 function envSecret(): string | undefined {
-  return process.env.INBOUND_SECRET
+  return normalizeSecret(process.env.INBOUND_SECRET) || undefined
 }
 
 function secretOk(header: string | null): boolean {
-  const expected = envSecret()
-  if (!expected || !header || header.length !== expected.length) return false
+  const expected = envSecret() ?? ''
+  const given = normalizeSecret(header)
+  if (!expected || !given || given.length !== expected.length) return false
   let diff = 0
-  for (let i = 0; i < header.length; i += 1) diff |= header.charCodeAt(i) ^ expected.charCodeAt(i)
+  for (let i = 0; i < expected.length; i += 1) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i)
   return diff === 0
 }
 

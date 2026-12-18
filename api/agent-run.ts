@@ -1,9 +1,17 @@
 export const runtime = 'nodejs'
 
+function normalizeSecret(value: string | null | undefined): string {
+  let text = (value ?? '').replace(/^\uFEFF/, '').trim()
+  if (text.length >= 2 && ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'")))) {
+    text = text.slice(1, -1).trim()
+  }
+  return text
+}
+
 function unauthorized(request: Request): boolean {
-  const expected = (process.env.INBOUND_SECRET ?? '').trim()
-  const header = request.headers.get('x-brewly-secret') ?? ''
-  if (!expected || header.length !== expected.length) return true
+  const expected = normalizeSecret(process.env.INBOUND_SECRET)
+  const header = normalizeSecret(request.headers.get('x-brewly-secret'))
+  if (!expected || !header || header.length !== expected.length) return true
   let diff = 0
   for (let i = 0; i < expected.length; i += 1) diff |= header.charCodeAt(i) ^ expected.charCodeAt(i)
   return diff !== 0
