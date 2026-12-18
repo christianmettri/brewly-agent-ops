@@ -58,9 +58,14 @@ export function Ops() {
       <div className="ops-toolbar">
         <div>
           <p className="kicker">Brewly · Vienna · EU</p>
-          <h1>One founder. Five agents. Two gates.</h1>
-          <p className="lede">A customer report is diagnosed, fixed, tested, checked, and drafted. You approve the release, then you approve the reply. Nothing is emailed.</p>
-          <button type="button" className="btn-approve attention" data-testid="run-demo" onClick={() => openMail(PRESET_EMAIL)}>
+          <h1>A company run by AI agents: one founder, 5 agents, 2 human gates</h1>
+          <p className="lede">Press Run the demo. Five agents diagnose a brew that is an hour late. You approve the release, then the reply. The store shows firmware 1.2.1 and the case is Resolved. Nothing is emailed. The orchestrator is the code around those buttons.</p>
+          <ol className="judge-steps">
+            <li>Run the demo</li>
+            <li>Approve the release</li>
+            <li>Approve the reply</li>
+          </ol>
+          <button type="button" className="btn-approve attention run-demo" data-testid="run-demo" onClick={() => openMail(PRESET_EMAIL)}>
             Run the demo
           </button>
           <p className="legal-inline">
@@ -355,7 +360,7 @@ export function Ops() {
             <strong>Release is waiting</strong>
             <p>PR #{scenario.pr.number} is not merged. The changelog is still the previous one.</p>
           </div>
-          <button type="button" className="btn-approve" data-testid="approve-merge" onClick={() => approve('merge')}>
+          <button type="button" className="btn-approve attention" data-testid="approve-merge" onClick={() => approve('merge')}>
             Approve merge and release
           </button>
         </div>
@@ -366,7 +371,7 @@ export function Ops() {
             <strong>Reply is waiting</strong>
             <p>Nothing is emailed. Approving marks it sent inside this demo and resolves the ticket.</p>
           </div>
-          <button type="button" className="btn-approve" data-testid="approve-reply" onClick={() => approve('reply')}>
+          <button type="button" className="btn-approve attention" data-testid="approve-reply" onClick={() => approve('reply')}>
             Approve customer reply
           </button>
         </div>
