@@ -1,8 +1,9 @@
+import { postAgentRun } from './desk'
+
 export const runtime = 'nodejs'
 
 export async function POST(request: Request): Promise<Response> {
   try {
-    const { postAgentRun } = await import('./desk')
     return await postAgentRun(request)
   } catch (error) {
     const message = error instanceof Error ? error.message : ''
