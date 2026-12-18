@@ -181,6 +181,13 @@ ul, ol { margin: 0; padding: 0; }
   border: 0;
 }
 
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
 .btn:disabled,
 .btn-approve:disabled {
   opacity: 0.45;

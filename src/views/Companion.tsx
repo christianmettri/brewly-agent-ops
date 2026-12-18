@@ -259,6 +259,12 @@ function ReportForm() {
           {error}
         </p>
       )}
+      <a
+        className="btn"
+        href="mailto:christianmettri@mail.grokbot.com?subject=Brewly%20brews%20an%20hour%20late&body=Hi%2C%20since%20the%20daylight-saving%20change%20my%20Kitchen%20unit%20(firmware%201.2.0)%20brews%20my%2007%3A30%20tea%20at%2008%3A30.%20Can%20you%20help%3F"
+      >
+        Report a problem
+      </a>
       <button type="submit" className="btn" data-testid="submit-report">
         Submit report
       </button>
