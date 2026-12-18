@@ -202,6 +202,8 @@ export async function getState(): Promise<Response> {
 }
 
 export async function postState(request: Request): Promise<Response> {
+  if (!envSecret()) return json({ ok: false, error: 'secret-not-configured' }, 503)
+  if (!secretOk(request.headers.get('x-brewly-secret'))) return json({ ok: false, error: 'unauthorized' }, 401)
   let body: unknown
   try {
     body = await request.json()

@@ -52,10 +52,20 @@ it('approves only through the state endpoint, in order', async () => {
     { agent: 'gdpr', status: 'done', summary: 'clear', evidence: 'no personal data in the note', output: 'hold the reply' },
     { agent: 'docs', status: 'done', summary: '1.2.1', evidence: 'shared changelog', output: 'draft reply' },
   ])
-  const early = await postState(
+  const denied = await postState(
     new Request('http://local/api/state', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ gate: 'merge' }),
+    }),
+  )
+  expect(denied.status).toBe(401)
+  expect(((await (await getState()).json()) as { gates: { merge: string } }).gates.merge).toBe('pending')
+
+  const early = await postState(
+    new Request('http://local/api/state', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
       body: JSON.stringify({ gate: 'reply' }),
     }),
   )
@@ -64,14 +74,14 @@ it('approves only through the state endpoint, in order', async () => {
   await postState(
     new Request('http://local/api/state', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
       body: JSON.stringify({ gate: 'merge' }),
     }),
   )
   await postState(
     new Request('http://local/api/state', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
       body: JSON.stringify({ gate: 'reply' }),
     }),
   )

@@ -16,7 +16,7 @@ Grok Bot is the agent brain. It reads support mail, runs the five roles, and pos
 
 - `POST /api/agent-run` — body `{ ticket: { from, subject, body }, steps: [{ agent, status, summary, evidence, output }], pr_url?, reply_draft?, changelog? }`. `agent` is `support`, `engineering`, `qa`, `gdpr`, or `docs`. Creates or updates one ticket. Posted fields cannot approve a gate.
 - `GET /api/state` — the shared case, status, and gate decisions (`locked`, `pending`, `approved`). Anyone can read it. Email addresses are masked.
-- `POST /api/state` — `{ gate: "merge" | "reply" }` from the Approve buttons, or `{ reset: true }` from Reset. Both screens read the result back. Creating a run still needs the secret on `POST /api/agent-run`.
+- `POST /api/state` — same header as agent-run. Body `{ gate: "merge" | "reply" }` or `{ reset: true }`. Both screens read the shared case from `GET /api/state`.
 
 QA counts on the desk come from `runDstSuite()` in the page. A posted “pass” does not change that count. Approving merge publishes changelog **1.2.1** on this browser’s store. Approving the reply marks it sent in the demo only.
 
