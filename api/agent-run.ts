@@ -8,20 +8,25 @@ function normalizeSecret(value: string | null | undefined): string {
   return text
 }
 
-function unauthorized(request: Request): boolean {
+function unauthorized(request: Request): Response | null {
   const expected = normalizeSecret(process.env.INBOUND_SECRET)
   const header = normalizeSecret(request.headers.get('x-brewly-secret'))
-  if (!expected || !header || header.length !== expected.length) return true
+  if (!header) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: { 'cache-control': 'no-store' } })
+  if (!expected) return Response.json({ ok: false, error: 'secret-not-configured' }, { status: 503, headers: { 'cache-control': 'no-store' } })
+  if (header.length !== expected.length) {
+    return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: { 'cache-control': 'no-store' } })
+  }
   let diff = 0
   for (let i = 0; i < expected.length; i += 1) diff |= header.charCodeAt(i) ^ expected.charCodeAt(i)
-  return diff !== 0
+  if (diff !== 0) return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: { 'cache-control': 'no-store' } })
+  return null
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (unauthorized(request)) {
-    return Response.json({ ok: false, error: 'unauthorized' }, { status: 401, headers: { 'cache-control': 'no-store' } })
-  }
+  const denied = unauthorized(request)
+  if (denied) return denied
   try {
+    await import('pg').catch(() => undefined)
     const { postAgentRun } = await import('./desk')
     return await postAgentRun(request)
   } catch (error) {

@@ -2,19 +2,28 @@ export const runtime = 'nodejs'
 
 const EMPTY = { ticket: null, gates: { merge: 'locked', reply: 'locked' }, status: 'idle' }
 
-function emptyState(): Response {
-  return Response.json(EMPTY, {
-    status: 200,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': 'empty' },
-  })
+function failureCode(error: unknown): string {
+  const message = error instanceof Error ? error.message : ''
+  const pgCode = error && typeof error === 'object' && 'code' in error ? String((error as { code: unknown }).code) : ''
+  if (message.includes('DATABASE_URL')) return 'no-database'
+  if (/certificate/i.test(message)) return 'certificate'
+  if (/ECONN|ENOTFOUND|timeout|connect/i.test(message)) return 'connect'
+  if (/Cannot find module|MODULE_NOT_FOUND|ERR_MODULE|missing-module/.test(message)) return 'missing-module'
+  if (pgCode.startsWith('28')) return 'auth'
+  if (/^[0-9A-Z]{5}$/.test(pgCode)) return `pg-${pgCode}`
+  return 'query'
 }
 
 export async function GET(): Promise<Response> {
   try {
+    await import('pg').catch(() => undefined)
     const { getState } = await import('./desk')
     return await getState()
-  } catch {
-    return emptyState()
+  } catch (error) {
+    return Response.json(EMPTY, {
+      status: 200,
+      headers: { 'cache-control': 'no-store', 'x-brewly-desk': failureCode(error) },
+    })
   }
 }
 
