@@ -47,27 +47,14 @@ describe('script contract', () => {
     }
     const state = start(PRESET_EMAIL)
     const ids = state.pipeline?.steps.map((step) => step.id) ?? []
-    expect(ids).toEqual([
-      'open',
-      'triage',
-      'supply',
-      'engineering',
-      'gate-merge',
-      'legal',
-      'funding',
-      'docs',
-      'marketing',
-      'reply',
-    ])
+    expect(ids).toEqual(['triage', 'engineering', 'qa', 'gate-merge', 'gdpr', 'docs'])
     const mergeAt = ids.indexOf('gate-merge')
     const docsAt = ids.indexOf('docs')
-    const replyAt = ids.indexOf('reply')
     expect(mergeAt).toBeGreaterThan(ids.indexOf('engineering'))
     expect(docsAt).toBeGreaterThan(mergeAt)
-    expect(replyAt).toBeGreaterThan(docsAt)
     expect(state.pipeline?.steps[mergeAt]?.gate).toBe('merge')
     expect(state.pipeline?.steps[docsAt]?.effect).toBe('publish')
-    expect(state.pipeline?.steps[replyAt]?.gate).toBe('reply')
+    expect(state.pipeline?.steps[docsAt]?.gate).toBe('reply')
   })
 
   it('keeps public copy free of personal mail and out-of-scope topics', () => {
@@ -112,17 +99,13 @@ describe('approval loop', () => {
     expect(state.tickets[0]?.status).toBe('resolved')
     expect(state.pipeline?.done).toBe(true)
     expect(state.feed.map((item) => item.author)).toEqual([
-      'orchestrator',
       'support',
-      'supply',
       'engineering',
-      'orchestrator',
+      'qa',
+      'engineering',
       'you',
-      'legal',
-      'funding',
-      'webdocs',
-      'marketing',
-      'support',
+      'gdpr',
+      'docs',
       'you',
     ])
     expect(state.feed.map((item) => item.body).join('\n')).not.toContain('@')

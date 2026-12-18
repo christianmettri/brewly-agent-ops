@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { PRESET_EMAIL } from '../content'
+import { PRESET_EMAIL, WITHDRAWAL_DAYS } from '../content'
+import { alarmForSchedule, formatCivil } from '../firmware/schedule'
 import { useDemo } from '../store'
 
 type Tab = 'home' | 'schedule' | 'pods' | 'report'
@@ -60,8 +61,11 @@ export function Companion() {
               <div>
                 <p className="phone-kicker">Kitchen · online</p>
                 <h2>Next brew</h2>
-                <p className="next-time">07:30</p>
-                <p>Sencha Fukamushi · every day</p>
+                <p className="next-time">{formatCivil(alarmForSchedule({ hour: 7, minute: 30 }, 60))}</p>
+                <p>Sencha Fukamushi · scheduled 07:30</p>
+                <p className="fine" data-testid="companion-legal">
+                  Legal: {WITHDRAWAL_DAYS}-day withdrawal right on a real EU sale. This demo forms no contract.
+                </p>
                 <div className={`notice notice-${state.deviceNotice.tone}`}>
                   <strong>{state.deviceNotice.title}</strong>
                   <p>{warn ? 'Last pour 08:30 · scheduled 07:30' : 'Last pour 07:30 · on schedule'}</p>

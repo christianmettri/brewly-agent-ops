@@ -1,0 +1,81 @@
+import { afterEach, expect, it } from 'vitest'
+import { getState, postAgentRun, postState, resetDesk } from './desk'
+
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
+
+afterEach(() => {
+  resetDesk()
+  delete env.INBOUND_SECRET
+})
+
+function run(steps: unknown[], extra: Record<string, unknown> = {}) {
+  env.INBOUND_SECRET = 'test-secret'
+  return postAgentRun(
+    new Request('http://local/api/agent-run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
+      body: JSON.stringify({
+        ticket: { from: 'lena@example.com', subject: 'Brew is an hour late', body: '07:30 poured at 08:30' },
+        steps,
+        ...extra,
+      }),
+    }),
+  )
+}
+
+it('rejects a missing or wrong secret and ignores a forged approval', async () => {
+  env.INBOUND_SECRET = 'test-secret'
+  const denied = await postAgentRun(
+    new Request('http://local/api/agent-run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': 'nope' },
+      body: JSON.stringify({ ticket: { from: 'a', subject: 'b', body: 'c' }, steps: [] }),
+    }),
+  )
+  expect(denied.status).toBe(401)
+
+  const res = await run(
+    [{ agent: 'engineering', status: 'done', summary: 'fix', evidence: 'shift twice', output: 'apply once' }],
+    { mergeApproved: true, pr_url: 'javascript:alert(1)' },
+  )
+  const body = (await res.json()) as { gates: { merge: string }; ticket: { mergeApproved: boolean; pr_url: string | null } }
+  expect(body.gates.merge).toBe('pending')
+  expect(body.ticket.mergeApproved).toBe(false)
+  expect(body.ticket.pr_url).toBeNull()
+})
+
+it('approves only through the state endpoint, in order', async () => {
+  await run([
+    { agent: 'support', status: 'done', summary: 'clock', evidence: '07:30 vs 08:30', output: 'firmware' },
+    { agent: 'engineering', status: 'done', summary: 'fix', evidence: 'applied twice', output: 'once' },
+    { agent: 'qa', status: 'done', summary: 'suite', evidence: '1 failed on 1.2.0', output: '1.2.1 passes' },
+    { agent: 'gdpr', status: 'done', summary: 'clear', evidence: 'no personal data in the note', output: 'hold the reply' },
+    { agent: 'docs', status: 'done', summary: '1.2.1', evidence: 'shared changelog', output: 'draft reply' },
+  ])
+  const early = await postState(
+    new Request('http://local/api/state', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ gate: 'reply' }),
+    }),
+  )
+  expect(((await early.json()) as { gates: { reply: string } }).gates.reply).toBe('locked')
+
+  await postState(
+    new Request('http://local/api/state', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ gate: 'merge' }),
+    }),
+  )
+  await postState(
+    new Request('http://local/api/state', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ gate: 'reply' }),
+    }),
+  )
+  const state = (await getState().json()) as { status: string; gates: { merge: string; reply: string } }
+  expect(state.gates).toEqual({ merge: 'approved', reply: 'approved' })
+  expect(state.status).toBe('resolved')
+})

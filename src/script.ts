@@ -1,4 +1,5 @@
 import { getScenario, greetingName } from './content'
+import { runDstSuite } from './firmware/schedule'
 import type { ScriptInput, ScriptStep } from './types'
 
 /**
@@ -10,98 +11,68 @@ import type { ScriptInput, ScriptStep } from './types'
 export function buildScript(ticket: ScriptInput): ScriptStep[] {
   const scenario = getScenario(ticket.scenario)
   const who = greetingName(ticket.fromName)
-  const source = ticket.source === 'email' ? 'a sample email' : 'the companion app'
   const release = scenario.release
+  const qa = runDstSuite()
+  const qaLines = qa.rows
+    .map((row) => `${row.ok ? 'PASS' : 'FAIL'} ${row.name} (got ${row.actual})`)
+    .join('\n')
 
   return [
-    {
-      id: 'open',
-      agent: 'orchestrator',
-      working: 'Orchestrator is opening the case',
-      title: 'Case accepted',
-      kind: 'note',
-      body: `New case from ${source}: “${ticket.subject}”. Device: ${ticket.device}. I am sending it through support, firmware, the GDPR gatekeeper, docs, and back to support. Merging a release and sending the reply both stop for you. I will not publish the changelog or close the ticket on my own.`,
-    },
     {
       id: 'triage',
       agent: 'support',
       working: 'Support & Triage is classifying the report',
-      title: 'Classified, acknowledgement drafted',
+      title: 'Classified',
       kind: 'triage',
       ticketStatus: 'triaged',
       tags: scenario.tags,
       body: scenario.triage(ticket),
     },
     {
-      id: 'supply',
-      agent: 'supply',
-      working: 'Hardware & Supply Chain is checking the parts path',
-      title: 'Parts path checked',
-      kind: 'note',
-      body: scenario.supply,
-    },
-    {
       id: 'engineering',
       agent: 'engineering',
-      working: 'App & Firmware Engineering is reproducing the fault',
-      title: 'Reproduced, pull request opened',
+      working: 'Engineering is proposing a fix',
+      title: 'Fix proposed',
       kind: 'engineering',
       ticketStatus: 'fix_proposed',
       body: scenario.engineering(ticket),
     },
     {
+      id: 'qa',
+      agent: 'qa',
+      working: 'QA is running the daylight-saving suite',
+      title: 'DST suite ran',
+      kind: 'note',
+      body: `${qa.passed} passed, ${qa.failed} failed.\n${qaLines}`,
+    },
+    {
       id: 'gate-merge',
-      agent: 'orchestrator',
-      working: 'Orchestrator is holding the release',
+      agent: 'engineering',
+      working: 'Waiting for release approval',
       title: 'Merge and release need you',
       kind: 'gate',
       gate: 'merge',
       ticketStatus: 'awaiting_release',
-      body: `Pull request #${scenario.pr.number} is ready: ${scenario.pr.title}. Approving merges it inside this demo and lets legal and docs continue. The storefront does not change until the docs step, and that step cannot run before this approval.`,
+      body: `Pull request #${scenario.pr.number} stays open: ${scenario.pr.title}. The changelog stays on the previous version until you approve and Docs publishes.`,
     },
     {
-      id: 'legal',
-      agent: 'legal',
-      working: 'EU Legal & Compliance is checking data handling',
-      title: 'GDPR gate is clear',
+      id: 'gdpr',
+      agent: 'gdpr',
+      working: 'GDPR & Compliance is checking the change and the reply',
+      title: 'GDPR check',
       kind: 'legal',
-      body: `I reviewed the planned changelog and the rules for the reply to ${who}. The public text has no personal data. The reply may use a first name, must not include a Wi-Fi name or logs, and stays in this browser until you approve it. Retention here is until Reset. I would block the publish if any check failed. This one is clear. Sending still needs you.`,
-    },
-    {
-      id: 'funding',
-      agent: 'funding',
-      working: 'Funding is checking investor relevance',
-      title: 'No investor action',
-      kind: 'note',
-      body: scenario.funding,
+      body: `Checked the changelog and the reply for ${who}. The public text has no personal data. The reply stays in this demo until you approve it. Nothing is emailed. Retention is until Reset.`,
     },
     {
       id: 'docs',
-      agent: 'webdocs',
-      working: 'Web/Docs & Storefront is writing the public note',
-      title: 'Changelog, FAQ, and docs updated',
+      agent: 'docs',
+      working: 'Docs & Release is writing the changelog and the reply',
+      title: 'Changelog 1.2.1 and reply draft',
       kind: 'docs',
       effect: 'publish',
-      ticketStatus: 'released',
-      body: `Publishing ${release.version} on the storefront. Changelog: ${release.changelog} The FAQ gains one question, and ${release.docTitle} is attached under the changelog. No names, inboxes, or serials are in the public text.`,
-    },
-    {
-      id: 'marketing',
-      agent: 'marketing',
-      working: 'Marketing is checking the public wording',
-      title: 'Public wording held to the changelog',
-      kind: 'note',
-      body: scenario.marketing,
-    },
-    {
-      id: 'reply',
-      agent: 'support',
-      working: 'Support & Triage is drafting the reply',
-      title: 'Customer reply drafted',
-      kind: 'reply',
       gate: 'reply',
       ticketStatus: 'reply_drafted',
-      body: 'The draft is below and in the case file. It has not been sent. Please approve it before it is marked sent. Approving does not transmit anything.',
+      body: `Publishing ${release.version}. ${release.changelog} The reply draft is below. Approving marks it sent inside this demo and does not transmit it.`,
     },
   ]
 }

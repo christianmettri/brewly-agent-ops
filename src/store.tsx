@@ -34,6 +34,26 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, loadState)
 
   useEffect(() => {
+    if (import.meta.env.MODE === 'test') return
+    let stop = false
+    async function pull() {
+      try {
+        const res = await fetch('/api/state')
+        if (!res.ok || stop) return
+        dispatch({ type: 'APPLY_REMOTE', remote: await res.json() })
+      } catch {
+        // Scripted demo still runs if the desk is offline.
+      }
+    }
+    void pull()
+    const id = window.setInterval(() => void pull(), 2000)
+    return () => {
+      stop = true
+      window.clearInterval(id)
+    }
+  }, [])
+
+  useEffect(() => {
     const pipeline = state.pipeline
     if (!pipeline || !pipeline.pending || pipeline.waitingFor || pipeline.done) return
     const ms = state.speed === 'fast' ? FAST_MS : WALK_MS

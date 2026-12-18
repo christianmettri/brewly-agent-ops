@@ -1,9 +1,19 @@
 import { useEffect, useRef } from 'react'
 import { DiffBlock, formatClock } from '../components'
 import { AGENTS, getScenario, PRESET_EMAIL, STATUS_LABEL } from '../content'
+import { runDstSuite } from '../firmware/schedule'
 import { agentPhase, isRunning, type AgentPhase, type FeedItem } from '../model'
 import { useDemo } from '../store'
-import type { Ticket } from '../types'
+import type { AgentId, RemoteState, Ticket } from '../types'
+
+function remotePhase(id: AgentId, remote: RemoteState): AgentPhase {
+  const ticket = remote.ticket
+  if (!ticket) return 'idle'
+  const posted = ticket.steps.some((step) => step.agent === id)
+  if (id === 'engineering' && posted && remote.gates.merge === 'pending') return 'hold'
+  if (id === 'docs' && remote.gates.reply === 'pending') return 'hold'
+  return posted ? 'done' : 'idle'
+}
 
 const PHASE_LABEL: Record<AgentPhase, string> = {
   idle: 'Idle',
@@ -49,7 +59,7 @@ export function Ops() {
         <div>
           <p className="kicker">Brewly · Vienna · EU</p>
           <h1>Company OS</h1>
-          <p className="lede">Eight agents run the fictional company. Two decisions stay with you: merging a release, and marking a customer reply sent.</p>
+          <p className="lede">Five agents post their results. Two decisions stay with you: merging a release, and marking a customer reply sent. The orchestrator is the code around those buttons.</p>
           <p className="legal-inline">
             <button type="button" className="linkish" onClick={() => dispatch({ type: 'NAVIGATE', view: 'impressum' })}>
               Impressum
@@ -88,7 +98,14 @@ export function Ops() {
             type="button"
             className="btn-ghost"
             data-testid="reset-demo"
-            onClick={() => dispatch({ type: 'RESET' })}
+            onClick={() => {
+              dispatch({ type: 'RESET' })
+              void fetch('/api/state', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ reset: true }),
+              }).catch(() => {})
+            }}
           >
             Reset demo
           </button>
@@ -120,7 +137,8 @@ export function Ops() {
           <h2>The team</h2>
           <ul>
             {AGENTS.map((agent) => {
-              const phase = agentPhase(agent.id, state, ticket)
+              const phase =
+                state.remote?.ticket && !running ? remotePhase(agent.id, state.remote) : agentPhase(agent.id, state, ticket)
               return (
                 <li key={agent.id} className={`agent phase-${phase}`}>
                   <span className="letter" aria-hidden="true">
@@ -161,7 +179,8 @@ export function Ops() {
               </div>
             ))}
           </div>
-          {!ticket && (
+          {state.remote?.ticket && <DeskRun />}
+          {!ticket && !state.remote?.ticket && (
             <div className="empty-case">
               <h2>No live case</h2>
               <p>The team is idle. Simulate the daylight-saving email, or file a report in the companion. The release and the reply will both stop for your approval.</p>
@@ -325,6 +344,62 @@ export function Ops() {
           </button>
         </div>
       )}
+    </div>
+  )
+}
+
+function DeskRun() {
+  const { state, dispatch } = useDemo()
+  const ticket = state.remote?.ticket
+  const gates = state.remote?.gates
+  if (!ticket || !gates) return null
+  const qa = runDstSuite()
+
+  async function decide(gate: 'merge' | 'reply') {
+    const res = await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ gate }),
+    }).catch(() => null)
+    if (!res?.ok) return
+    dispatch({ type: 'APPLY_REMOTE', remote: await res.json() })
+  }
+
+  return (
+    <div className="desk" data-testid="desk-run">
+      <p className="kicker">
+        {ticket.id} · posted run · {ticket.status}
+      </p>
+      <h2>{ticket.subject}</h2>
+      <p className="prose">{ticket.body}</p>
+      {ticket.steps.map((step) => (
+        <article key={step.agent} className="feed-item">
+          <h3>{step.agent}</h3>
+          <p>{step.summary}</p>
+          <p className="fine">Evidence: {step.evidence}</p>
+          <p className="prose">{step.output}</p>
+          {step.agent === 'qa' && (
+            <p data-testid="qa-counts">
+              {qa.passed} passed, {qa.failed} failed. Counted by running the suite in this page.
+            </p>
+          )}
+        </article>
+      ))}
+      {ticket.pr_url && <p className="fine">Pull request {ticket.pr_url}. Not merged.</p>}
+      {ticket.reply_draft && (
+        <article className="reply">
+          <header>
+            <span>{gates.reply === 'approved' ? 'Marked sent in this demo' : 'Draft · not sent'}</span>
+          </header>
+          <p className="prose">{ticket.reply_draft}</p>
+        </article>
+      )}
+      <button type="button" className="btn-approve" disabled={gates.merge !== 'pending'} onClick={() => void decide('merge')}>
+        {gates.merge === 'approved' ? 'Merge approved' : 'Approve merge and release'}
+      </button>
+      <button type="button" className="btn-approve" disabled={gates.reply !== 'pending'} onClick={() => void decide('reply')}>
+        {gates.reply === 'approved' ? 'Reply approved' : 'Approve customer reply'}
+      </button>
     </div>
   )
 }

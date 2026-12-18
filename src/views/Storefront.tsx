@@ -266,7 +266,7 @@ export function Checkout() {
             <p className="kicker">Order preview</p>
             <div className="line">
               <span>Brewly tea dispenser</span>
-              <span>€149.00</span>
+              <span>{CHECKOUT.price}</span>
             </div>
             <div className="line">
               <span>VAT</span>
@@ -278,7 +278,7 @@ export function Checkout() {
             </div>
             <div className="line total">
               <span>Total</span>
-              <span>€149.00</span>
+              <span>{CHECKOUT.price}</span>
             </div>
             <p className="fine">{CHECKOUT.lede}</p>
           </div>

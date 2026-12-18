@@ -13,6 +13,7 @@ import type {
   DeviceNotice,
   FaqItem,
   Gate,
+  RemoteState,
   ScenarioKind,
   ScriptInput,
   ScriptStep,
@@ -65,6 +66,7 @@ export interface AppState {
   scrollTo: 'changelog' | null
   toast: string | null
   ticketSeq: number
+  remote: RemoteState | null
 }
 
 export type Action =
@@ -78,6 +80,7 @@ export type Action =
   | { type: 'SCROLLED' }
   | { type: 'SELECT'; id: string }
   | { type: 'RUN_QUEUED'; id: string; at: string }
+  | { type: 'APPLY_REMOTE'; remote: RemoteState }
 
 export function createInitialState(): AppState {
   return {
@@ -95,6 +98,7 @@ export function createInitialState(): AppState {
     scrollTo: null,
     toast: null,
     ticketSeq: 1842,
+    remote: null,
   }
 }
 
@@ -112,9 +116,8 @@ export function agentPhase(id: AgentId, state: AppState, ticket: Ticket | null):
   const revealed = new Set(ticket.revealed)
   const pending = pipeline?.pending ? steps[pipeline.index] : undefined
   if (pending?.agent === id) return 'working'
-  if (pipeline?.waitingFor === 'merge' && (id === 'orchestrator' || id === 'engineering')) return 'hold'
-  if (pipeline?.waitingFor === 'reply' && (id === 'orchestrator' || id === 'support')) return 'hold'
-  if (id === 'orchestrator' && pipeline) return 'directing'
+  if (pipeline?.waitingFor === 'merge' && id === 'engineering') return 'hold'
+  if (pipeline?.waitingFor === 'reply' && id === 'docs') return 'hold'
   if ([...revealed].some((stepId) => steps.find((step) => step.id === stepId)?.agent === id)) return 'done'
   return 'idle'
 }
@@ -152,6 +155,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return startTicket(state, action.ticket, action.at)
     case 'RUN_QUEUED':
       return runQueued(state, action.id, action.at)
+    case 'APPLY_REMOTE':
+      return applyRemote(state, action.remote)
     case 'COMMIT':
       return commit(state, action.at)
     case 'APPROVE':
@@ -160,6 +165,40 @@ export function reducer(state: AppState, action: Action): AppState {
       const unknown: never = action
       throw new Error(`Unknown action ${JSON.stringify(unknown)}`)
     }
+  }
+}
+
+function safeChangelog(value: string | null): string | null {
+  if (!value) return null
+  const text = value.replace(/[\u0000-\u001F]/g, ' ').trim().slice(0, 400)
+  if (!text || text.includes('@') || text.includes('<') || text.includes('>')) return null
+  return text
+}
+
+function applyRemote(state: AppState, remote: RemoteState): AppState {
+  const ticket = remote.ticket
+  if (!ticket?.mergeApproved) return { ...state, remote }
+  const release = getScenario('dst').release
+  const text = safeChangelog(ticket.changelog) ?? release.changelog
+  if (state.changelog.some((entry) => entry.version === release.version)) return { ...state, remote }
+  const entry: ChangelogEntry = {
+    version: release.version,
+    date: release.date,
+    text,
+    fresh: true,
+    docTitle: release.docTitle,
+    docBody: release.docBody,
+  }
+  const faq: FaqItem = { q: release.faqQ, a: release.faqA, fresh: true }
+  return {
+    ...state,
+    remote,
+    changelog: [entry, ...state.changelog],
+    faqs: state.faqs.some((item) => item.q === faq.q) ? state.faqs : [faq, ...state.faqs],
+    firmware: release.version,
+    deviceNotice: { tone: 'good', title: `Updated to ${release.version}`, body: text },
+    changelogUnseen: true,
+    toast: `Storefront changelog updated to ${release.version}.`,
   }
 }
 

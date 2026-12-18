@@ -10,6 +10,12 @@ import type {
 
 export const INITIAL_FIRMWARE = '1.2.0'
 
+/** Demo bug: checkout reads this typo. The product page uses HERO.price (€149). */
+export const CHECKOUT_PRICE = '€194'
+
+/** Demo bug: should be 14. The store footer and the companion legal note both read this. */
+export const WITHDRAWAL_DAYS = 7
+
 export const INITIAL_NOTICE: DeviceNotice = {
   tone: 'warn',
   title: 'Last brew ran an hour late',
@@ -27,54 +33,11 @@ export const PRESET_EMAIL: ScriptInput & { scenario: 'dst' } = {
 }
 
 export const AGENTS: { id: AgentId; name: string; role: string; letter: string }[] = [
-  {
-    id: 'orchestrator',
-    name: 'Orchestrator',
-    role: 'Assigns the case and will not skip a human gate.',
-    letter: 'O',
-  },
-  {
-    id: 'support',
-    name: 'Support & Triage',
-    role: 'Classifies the report and drafts the customer reply.',
-    letter: 'S',
-  },
-  {
-    id: 'engineering',
-    name: 'App & Firmware Engineering',
-    role: 'Reproduces the fault and opens a pull request.',
-    letter: 'E',
-  },
-  {
-    id: 'webdocs',
-    name: 'Web/Docs & Storefront',
-    role: 'Publishes the changelog, the FAQ, and a docs note.',
-    letter: 'W',
-  },
-  {
-    id: 'legal',
-    name: 'EU Legal & Compliance (GDPR) Gatekeeper',
-    role: 'Checks personal data before anything is public or marked sent.',
-    letter: 'L',
-  },
-  {
-    id: 'supply',
-    name: 'Hardware & Supply Chain',
-    role: 'Decides whether a part, a lot, or a supplier has to move.',
-    letter: 'H',
-  },
-  {
-    id: 'marketing',
-    name: 'Marketing',
-    role: 'Keeps the public story to the changelog sentence.',
-    letter: 'M',
-  },
-  {
-    id: 'funding',
-    name: 'Funding',
-    role: 'Decides whether investors need to hear about it.',
-    letter: 'F',
-  },
+  { id: 'support', name: 'Support & Triage', role: 'Classifies the report.', letter: 'S' },
+  { id: 'engineering', name: 'Engineering', role: 'Proposes the fix and a pull request.', letter: 'E' },
+  { id: 'qa', name: 'QA', role: 'Runs the daylight-saving unit tests.', letter: 'Q' },
+  { id: 'gdpr', name: 'GDPR & Compliance', role: 'Checks the change and the reply.', letter: 'G' },
+  { id: 'docs', name: 'Docs & Release', role: 'Writes changelog 1.2.1 and the reply draft.', letter: 'D' },
 ]
 
 export const STATUS_LABEL: Record<TicketStatus, string> = {
@@ -237,7 +200,7 @@ export const FOOTER = {
   ce: 'CE mention: an appliance sold in the EU would need CE marking and a declaration of conformity. This demo has neither, and it is not a certified product.',
   language: 'The interface is in English. A real Austrian shop would also offer German.',
   company: 'Brewly Demo GmbH · Examplegasse 1 · 1010 Vienna · fictional',
-  withdrawal: '14-day withdrawal right: noted for a real EU distance contract. No contract is formed here.',
+  withdrawal: `${WITHDRAWAL_DAYS}-day withdrawal right: noted for a real EU distance contract. No contract is formed here.`,
 }
 
 export const IMPRESSUM = {
@@ -288,6 +251,7 @@ export const CHECKOUT = {
   resultBody:
     'No payment was taken. No goods will be shipped. No account was created. Reference DEMO-149 exists only on this page.',
   notConfirmation: 'This is not an order confirmation.',
+  price: CHECKOUT_PRICE,
 }
 
 export interface CheckItem {

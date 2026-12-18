@@ -11,15 +11,35 @@ export type Speed = 'walk' | 'fast'
 
 export type ScenarioKind = 'dst' | 'wifi' | 'pod' | 'temp' | 'generic'
 
-export type AgentId =
-  | 'orchestrator'
-  | 'support'
-  | 'engineering'
-  | 'webdocs'
-  | 'legal'
-  | 'supply'
-  | 'marketing'
-  | 'funding'
+export type AgentId = 'support' | 'engineering' | 'qa' | 'gdpr' | 'docs'
+
+export interface RemoteStep {
+  agent: AgentId
+  status: string
+  summary: string
+  evidence: string
+  output: string
+}
+
+export interface RemoteTicket {
+  id: string
+  from: string
+  subject: string
+  body: string
+  steps: RemoteStep[]
+  pr_url: string | null
+  reply_draft: string | null
+  changelog: string | null
+  mergeApproved: boolean
+  replyApproved: boolean
+  status: string
+}
+
+export interface RemoteState {
+  ticket: RemoteTicket | null
+  gates: { merge: 'pending' | 'approved' | 'locked'; reply: 'pending' | 'approved' | 'locked' }
+  status: string
+}
 
 export type TicketStatus =
   | 'open'
