@@ -224,7 +224,7 @@ export const PRIVACY = {
   kicker: 'Demo only · GDPR-shaped',
   paragraphs: [
     'This page is a short, fictional privacy notice so the storefront can show what an EU shop would owe its visitors. It is not legal advice, and there is no real controller.',
-    'What you type stays in this browser (session storage) so a refresh can keep the demo going. Reset demo deletes it. Nothing is sent to a server, an inbox, a payment company, or an analytics tool.',
+    'What you type in the shop and the companion stays in this browser (session storage). Reset demo deletes it. The agent desk also reads a shared status: the case id, which agents have posted, and whether a gate is approved. That status does not include an email address or the message. Nothing is sent to an inbox, a payment company, or an analytics tool.',
     'The checkout does not ask for a card, a street address, or an email. The companion asks for a display name and a description of a problem. Use a made-up name. Do not enter a real address, a document number, or anything you would mind leaving in the browser.',
     'Sample people in the story, including Lena Hofer and lena.hofer@example.com, are invented. example.com is a reserved domain and is not a working mailbox.',
     'In the agent desk, the public changelog, FAQ, and docs note are written from fixed demo text. They are not copies of what a visitor typed. A human has to approve a release before that public text changes, and approve again before a reply is marked sent. Marking a reply sent does not transmit it.',

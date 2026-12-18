@@ -81,6 +81,7 @@ export type Action =
   | { type: 'SELECT'; id: string }
   | { type: 'RUN_QUEUED'; id: string; at: string }
   | { type: 'APPLY_REMOTE'; remote: RemoteState }
+  | { type: 'APPROVE_REMOTE'; gate: Gate }
 
 export function createInitialState(): AppState {
   return {
@@ -157,6 +158,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return runQueued(state, action.id, action.at)
     case 'APPLY_REMOTE':
       return applyRemote(state, action.remote)
+    case 'APPROVE_REMOTE':
+      return approveRemote(state, action.gate)
     case 'COMMIT':
       return commit(state, action.at)
     case 'APPROVE':
@@ -175,12 +178,65 @@ function safeChangelog(value: string | null): string | null {
   return text
 }
 
-function applyRemote(state: AppState, remote: RemoteState): AppState {
+function withLocalGates(state: AppState, remote: RemoteState): RemoteState {
+  const previous = state.remote?.ticket
   const ticket = remote.ticket
-  if (!ticket?.mergeApproved) return { ...state, remote }
+  if (!previous || !ticket || previous.id !== ticket.id) return remote
+  const mergeApproved = previous.mergeApproved || ticket.mergeApproved
+  const replyApproved = previous.replyApproved || ticket.replyApproved
+  if (!mergeApproved && !replyApproved) return remote
+  const ready = Boolean(ticket.reply_draft) || ticket.steps.some((step) => step.agent === 'docs')
+  const gates = {
+    merge: mergeApproved ? ('approved' as const) : remote.gates.merge,
+    reply: replyApproved ? ('approved' as const) : mergeApproved && ready ? ('pending' as const) : remote.gates.reply,
+  }
+  const status = replyApproved
+    ? 'resolved'
+    : mergeApproved && ready
+      ? 'reply awaiting approval'
+      : mergeApproved
+        ? 'release approved'
+        : remote.status
+  return {
+    ...remote,
+    status,
+    gates,
+    ticket: { ...ticket, mergeApproved, replyApproved, status },
+  }
+}
+
+function approveRemote(state: AppState, gate: Gate): AppState {
+  const remote = state.remote
+  const ticket = remote?.ticket
+  if (!remote || !ticket) return state
+  const next = {
+    ...ticket,
+    steps: ticket.steps.map((step) => ({ ...step })),
+  }
+  const gates = { ...remote.gates }
+  if (gate === 'merge' && gates.merge === 'pending' && !next.mergeApproved) {
+    next.mergeApproved = true
+    gates.merge = 'approved'
+    const ready = Boolean(next.reply_draft) || next.steps.some((step) => step.agent === 'docs')
+    gates.reply = ready ? 'pending' : 'locked'
+    next.status = ready ? 'reply awaiting approval' : 'release approved'
+  } else if (gate === 'reply' && gates.reply === 'pending' && next.mergeApproved && !next.replyApproved) {
+    next.replyApproved = true
+    gates.reply = 'approved'
+    next.status = 'resolved'
+  } else {
+    return state
+  }
+  return applyRemote(state, { ticket: next, gates, status: next.status })
+}
+
+function applyRemote(state: AppState, remote: RemoteState): AppState {
+  const kept = withLocalGates(state, remote)
+  const ticket = kept.ticket
+  if (!ticket?.mergeApproved) return { ...state, remote: kept }
   const release = getScenario('dst').release
   const text = safeChangelog(ticket.changelog) ?? release.changelog
-  if (state.changelog.some((entry) => entry.version === release.version)) return { ...state, remote }
+  if (state.changelog.some((entry) => entry.version === release.version)) return { ...state, remote: kept }
   const entry: ChangelogEntry = {
     version: release.version,
     date: release.date,
@@ -192,7 +248,7 @@ function applyRemote(state: AppState, remote: RemoteState): AppState {
   const faq: FaqItem = { q: release.faqQ, a: release.faqA, fresh: true }
   return {
     ...state,
-    remote,
+    remote: kept,
     changelog: [entry, ...state.changelog],
     faqs: state.faqs.some((item) => item.q === faq.q) ? state.faqs : [faq, ...state.faqs],
     firmware: release.version,

@@ -182,4 +182,35 @@ describe('approval loop', () => {
     expect(state.firmware).toBe('1.2.0')
     expect(state.changelog.map((entry) => entry.version)).toEqual(['1.2.0', '1.1.0', '1.0.0'])
   })
+
+  it('keeps a posted approval in this browser when the shared desk has not recorded it', () => {
+    const remote = {
+      status: 'awaiting release approval',
+      gates: { merge: 'pending' as const, reply: 'locked' as const },
+      ticket: {
+        id: 'BRL-2001',
+        from: '',
+        subject: '',
+        body: '',
+        steps: [
+          { agent: 'engineering' as const, status: 'posted', summary: '', evidence: '', output: '' },
+          { agent: 'docs' as const, status: 'posted', summary: '', evidence: '', output: '' },
+        ],
+        pr_url: null,
+        reply_draft: null,
+        changelog: null,
+        mergeApproved: false,
+        replyApproved: false,
+        status: 'awaiting release approval',
+      },
+    }
+    let state = reducer(createInitialState(), { type: 'APPLY_REMOTE', remote })
+    expect(state.changelog.some((entry) => entry.version === '1.2.1')).toBe(false)
+    state = reducer(state, { type: 'APPROVE_REMOTE', gate: 'merge' })
+    expect(state.remote?.gates.merge).toBe('approved')
+    expect(state.changelog[0]?.version).toBe('1.2.1')
+    state = reducer(state, { type: 'APPLY_REMOTE', remote })
+    expect(state.remote?.gates.merge).toBe('approved')
+    expect(state.changelog.filter((entry) => entry.version === '1.2.1')).toHaveLength(1)
+  })
 })

@@ -85,6 +85,35 @@ function snapshot(slot: Slot): RemoteState {
   return { ticket, gates: { merge, reply }, status }
 }
 
+function publicSnapshot(slot: Slot): RemoteState {
+  const full = snapshot(slot)
+  const ticket = full.ticket
+  if (!ticket) return { ticket: null, gates: full.gates, status: full.status }
+  return {
+    status: full.status,
+    gates: full.gates,
+    ticket: {
+      id: ticket.id,
+      from: '',
+      subject: '',
+      body: '',
+      steps: ticket.steps.map((step) => ({
+        agent: step.agent,
+        status: 'posted',
+        summary: '',
+        evidence: '',
+        output: '',
+      })),
+      pr_url: null,
+      reply_draft: null,
+      changelog: null,
+      mergeApproved: ticket.mergeApproved,
+      replyApproved: ticket.replyApproved,
+      status: ticket.status,
+    },
+  }
+}
+
 function derive(ticket: RemoteTicket): string {
   const has = (agent: AgentId) => ticket.steps.some((step) => step.agent === agent)
   if (ticket.replyApproved) return 'resolved'
@@ -162,10 +191,12 @@ export async function postAgentRun(request: Request): Promise<Response> {
 }
 
 export async function getState(): Promise<Response> {
-  return json(snapshot(await load()))
+  return json(publicSnapshot(await load()))
 }
 
 export async function postState(request: Request): Promise<Response> {
+  if (!envSecret()) return json({ ok: false, error: 'secret-not-configured' }, 503)
+  if (!secretOk(request.headers.get('x-brewly-secret'))) return json({ ok: false, error: 'unauthorized' }, 401)
   let body: unknown
   try {
     body = await request.json()
@@ -175,7 +206,7 @@ export async function postState(request: Request): Promise<Response> {
   const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
   if (record.reset === true) {
     await resetDesk()
-    return json(snapshot(await load()))
+    return json(publicSnapshot(await load()))
   }
   const current = await load()
   const ticket = current.ticket
@@ -190,5 +221,5 @@ export async function postState(request: Request): Promise<Response> {
   }
   ticket.status = derive(ticket)
   await save(current)
-  return json({ ok: true, ...snapshot(current) })
+  return json({ ok: true, ...publicSnapshot(current) })
 }

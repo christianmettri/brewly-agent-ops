@@ -98,14 +98,7 @@ export function Ops() {
             type="button"
             className="btn-ghost"
             data-testid="reset-demo"
-            onClick={() => {
-              dispatch({ type: 'RESET' })
-              void fetch('/api/state', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ reset: true }),
-              }).catch(() => {})
-            }}
+            onClick={() => dispatch({ type: 'RESET' })}
           >
             Reset demo
           </button>
@@ -355,14 +348,8 @@ function DeskRun() {
   if (!ticket || !gates) return null
   const qa = runDstSuite()
 
-  async function decide(gate: 'merge' | 'reply') {
-    const res = await fetch('/api/state', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ gate }),
-    }).catch(() => null)
-    if (!res?.ok) return
-    dispatch({ type: 'APPLY_REMOTE', remote: await res.json() })
+  function decide(gate: 'merge' | 'reply') {
+    dispatch({ type: 'APPROVE_REMOTE', gate })
   }
 
   return (
@@ -370,14 +357,14 @@ function DeskRun() {
       <p className="kicker">
         {ticket.id} · posted run · {ticket.status}
       </p>
-      <h2>{ticket.subject}</h2>
-      <p className="prose">{ticket.body}</p>
+      <h2>{ticket.subject || ticket.id}</h2>
+      {ticket.body ? <p className="prose">{ticket.body}</p> : null}
       {ticket.steps.map((step) => (
         <article key={step.agent} className="feed-item">
           <h3>{step.agent}</h3>
-          <p>{step.summary}</p>
-          <p className="fine">Evidence: {step.evidence}</p>
-          <p className="prose">{step.output}</p>
+          {step.summary ? <p>{step.summary}</p> : <p className="fine">Posted</p>}
+          {step.evidence ? <p className="fine">Evidence: {step.evidence}</p> : null}
+          {step.output ? <p className="prose">{step.output}</p> : null}
           {step.agent === 'qa' && (
             <p data-testid="qa-counts">
               {qa.passed} passed, {qa.failed} failed. Counted by running the suite in this page.
@@ -394,10 +381,10 @@ function DeskRun() {
           <p className="prose">{ticket.reply_draft}</p>
         </article>
       )}
-      <button type="button" className="btn-approve" disabled={gates.merge !== 'pending'} onClick={() => void decide('merge')}>
+      <button type="button" className="btn-approve" disabled={gates.merge !== 'pending'} onClick={() => decide('merge')}>
         {gates.merge === 'approved' ? 'Merge approved' : 'Approve merge and release'}
       </button>
-      <button type="button" className="btn-approve" disabled={gates.reply !== 'pending'} onClick={() => void decide('reply')}>
+      <button type="button" className="btn-approve" disabled={gates.reply !== 'pending'} onClick={() => decide('reply')}>
         {gates.reply === 'approved' ? 'Reply approved' : 'Approve customer reply'}
       </button>
     </div>
