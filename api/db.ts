@@ -1,13 +1,6 @@
-import { createRequire } from 'node:module'
+import pg from 'pg'
 
-const nodeRequire = createRequire(import.meta.url)
-
-const cache = globalThis as unknown as { dbPool?: PgPool; dbLocal?: Promise<LocalDb>; dbUrl?: string }
-
-interface PgPool {
-  query<T>(text: string, params?: unknown[]): Promise<{ rows: T[] }>
-  end(): Promise<void>
-}
+const cache = globalThis as unknown as { dbPool?: pg.Pool; dbLocal?: Promise<LocalDb> }
 
 function databaseUrl(): string {
   const env = process.env as Record<string, string | undefined>
@@ -34,25 +27,15 @@ export async function sql<T = Record<string, unknown>>(text: string, params: unk
   return (await (await cache.dbLocal).query<T>(text, params)).rows
 }
 
-function poolFor(connectionString: string): PgPool {
-  if (cache.dbPool && cache.dbUrl === connectionString) return cache.dbPool
-  const pg = nodeRequire('pg') as { Pool: new (config: object) => PgPool }
-  const local = /localhost|127\.0\.0\.1/.test(connectionString)
-  const pool = new pg.Pool({
+async function queryPostgres<T>(connectionString: string, text: string, params: unknown[]): Promise<T[]> {
+  cache.dbPool ??= new pg.Pool({
     connectionString,
     max: 1,
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 20000,
-    ssl: local ? undefined : { rejectUnauthorized: false },
   })
-  cache.dbPool = pool
-  cache.dbUrl = connectionString
-  return pool
-}
-
-async function queryPostgres<T>(connectionString: string, text: string, params: unknown[]): Promise<T[]> {
-  const result = await poolFor(connectionString).query<T>(text, params)
-  return result.rows
+  const result = await cache.dbPool.query(text, params)
+  return result.rows as T[]
 }
 
 async function startLocal(): Promise<LocalDb> {

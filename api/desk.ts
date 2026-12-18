@@ -83,29 +83,22 @@ async function save(slot: Slot): Promise<void> {
   ])
 }
 
-const postHits = globalThis as unknown as { brewlyPostHits?: Map<string, number[]> }
+const postClock = globalThis as unknown as { brewlyPostHits?: number[] }
 
-function clientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || ''
-  return forwarded.split(',')[0]?.trim() || 'local'
-}
-
-function allowPost(request: Request): boolean {
+function allowPost(): boolean {
   const now = Date.now()
-  const bag = (postHits.brewlyPostHits ??= new Map())
-  const ip = clientIp(request)
-  const recent = (bag.get(ip) ?? []).filter((at: number) => now - at < 60_000)
+  const recent = (postClock.brewlyPostHits ?? []).filter((at) => now - at < 60_000)
   if (recent.length >= 10) {
-    bag.set(ip, recent)
+    postClock.brewlyPostHits = recent
     return false
   }
   recent.push(now)
-  bag.set(ip, recent)
+  postClock.brewlyPostHits = recent
   return true
 }
 
 export async function resetDesk(): Promise<void> {
-  postHits.brewlyPostHits?.clear()
+  postClock.brewlyPostHits = []
   await load()
   await save({ seq: 2001, ticket: null })
 }
@@ -142,7 +135,7 @@ function clean(value: unknown, max: number): string {
 function json(body: unknown, status = 200): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': 'pg', 'x-brewly-rev': '6' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': 'pg', 'x-brewly-rev': '7' },
   })
 }
 
@@ -213,7 +206,7 @@ function prUrl(value: unknown): string | null {
 export async function postAgentRun(request: Request): Promise<Response> {
   const raw = await request.text()
   if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
-  if (!allowPost(request)) return json({ ok: false, error: 'rate' }, 429)
+  if (!allowPost()) return json({ ok: false, error: 'rate' }, 429)
   let body: unknown
   try {
     body = JSON.parse(raw) as unknown
@@ -263,7 +256,7 @@ export async function postAgentRun(request: Request): Promise<Response> {
   }
   if (record && 'pr_url' in record) ticket.pr_url = prUrl(record.pr_url)
   if (typeof record?.reply_draft === 'string') ticket.reply_draft = clean(record.reply_draft, 1200) || null
-  if (typeof record?.changelog === 'string') ticket.changelog = clean(record.changelog, 400) || null
+  ticket.changelog = null
   ticket.status = derive(ticket)
   current.ticket = ticket
   await save(current)

@@ -14,7 +14,7 @@ Grok Bot is the agent brain. It reads support mail, runs the five roles, and pos
 
 `INBOUND_SECRET` gates approve and reset only. Send it as the header `x-brewly-secret` on `POST /api/state`. Desk posts are open on purpose for this fictional demo.
 
-- `POST /api/agent-run` — no secret. Body `{ ticket: { from, subject, body }, steps: [{ agent, status, summary, evidence, output }], pr_url?, reply_draft?, changelog? }`. `agent` is `support`, `engineering`, `qa`, `gdpr`, or `docs`. The body must be 20KB or smaller. There is one demo case, and a post overwrites that case. Each address can post 10 times a minute. Posted fields cannot approve a gate.
+- `POST /api/agent-run` — no secret. Body `{ ticket: { from, subject, body }, steps: [{ agent, status, summary, evidence, output }], pr_url?, reply_draft?, changelog? }`. `agent` is `support`, `engineering`, `qa`, `gdpr`, or `docs`. The body must be 20KB or smaller. There is one demo case, and a post overwrites that case. The demo accepts 10 posts a minute in total. A posted changelog is ignored. Posted fields cannot approve a gate.
 - `GET /api/state` — case status and gate decisions (`locked`, `pending`, `approved`). Anyone can read it. The stored letter, sender, and reply draft are not included.
 - `POST /api/state` — header `x-brewly-secret`. Body `{ gate: "merge" | "reply" }` or `{ reset: true }`. Both screens read the shared case from `GET /api/state`.
 
