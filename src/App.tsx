@@ -1,0 +1,182 @@
+import { useEffect, useRef } from 'react'
+import { PodMark } from './components'
+import { FOOTER } from './content'
+import { useDemo } from './store'
+import type { ViewId } from './types'
+import { Companion } from './views/Companion'
+import { Legal } from './views/Legal'
+import { Ops } from './views/Ops'
+import { Checkout, Storefront } from './views/Storefront'
+
+const TITLES: Record<ViewId, string> = {
+  store: 'Brewly — loose leaf, on your clock',
+  checkout: 'Demo checkout — Brewly',
+  companion: 'Companion — Brewly',
+  ops: 'Company OS — Brewly',
+  impressum: 'Impressum — Brewly',
+  privacy: 'Privacy policy — Brewly',
+  withdrawal: 'Withdrawal right — Brewly',
+}
+
+export function App() {
+  const { state, dispatch } = useDemo()
+  const prevView = useRef(state.view)
+
+  useEffect(() => {
+    document.title = TITLES[state.view]
+  }, [state.view])
+
+  useEffect(() => {
+    if (state.view === 'store' && state.scrollTo === 'changelog') {
+      document.getElementById('changelog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      dispatch({ type: 'SCROLLED' })
+      prevView.current = state.view
+      return
+    }
+    if (prevView.current !== state.view) {
+      window.scrollTo(0, 0)
+      prevView.current = state.view
+    }
+  }, [state.view, state.scrollTo, dispatch])
+
+  function go(view: ViewId) {
+    dispatch({ type: 'NAVIGATE', view })
+  }
+
+  const ops = state.view === 'ops'
+  const storeCurrent = state.view === 'store' || state.view === 'checkout'
+  const waiting = Boolean(state.pipeline?.waitingFor)
+
+  return (
+    <div className={`shell${ops ? ' theme-ops' : ''}${waiting ? ' has-gate' : ''}`}>
+      <a className="skip" href="#content">
+        Skip to content
+      </a>
+      <p className="banner">
+        <strong>Fictional demo · 18 Dec 2026.</strong> Brewly is not a company. The checkout takes no payment and sends no
+        email.
+      </p>
+      <header className="topbar">
+        <div className="wrap topbar-inner">
+          <button type="button" className="mark" onClick={() => go('store')}>
+            <PodMark />
+            <span>Brewly</span>
+            <em className="demo-tag">Demo</em>
+          </button>
+          <nav className="nav-primary" aria-label="Primary">
+            <NavButton
+              current={storeCurrent}
+              label={state.changelogUnseen ? 'Store, changelog updated' : 'Store'}
+              unseen={state.changelogUnseen}
+              onClick={() => go('store')}
+            >
+              Store
+            </NavButton>
+            <NavButton current={state.view === 'companion'} label="Companion" onClick={() => go('companion')}>
+              Companion
+            </NavButton>
+            <NavButton current={state.view === 'ops'} label="Agent Ops" onClick={() => go('ops')}>
+              Agent Ops
+            </NavButton>
+          </nav>
+          {state.view === 'store' && (
+            <button type="button" className="btn header-cta" onClick={() => go('checkout')}>
+              Pre-order
+            </button>
+          )}
+        </div>
+      </header>
+      <main id="content">
+        {state.view === 'store' && <Storefront />}
+        {state.view === 'checkout' && <Checkout />}
+        {state.view === 'companion' && <Companion />}
+        {state.view === 'ops' && <Ops />}
+        {(state.view === 'impressum' || state.view === 'privacy' || state.view === 'withdrawal') && (
+          <Legal page={state.view} />
+        )}
+      </main>
+      {state.view !== 'ops' && <SiteFooter />}
+      <nav className="tabbar" aria-label="Sections">
+        <button type="button" aria-current={storeCurrent ? 'page' : undefined} onClick={() => go('store')}>
+          Store
+          {state.changelogUnseen && <span className="dot" aria-hidden="true" />}
+        </button>
+        <button type="button" aria-current={state.view === 'companion' ? 'page' : undefined} onClick={() => go('companion')}>
+          Companion
+        </button>
+        <button type="button" aria-current={state.view === 'ops' ? 'page' : undefined} onClick={() => go('ops')}>
+          Agent Ops
+        </button>
+      </nav>
+      {state.toast && (
+        <div className="toast" role="status">
+          {state.toast}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function NavButton({
+  current,
+  label,
+  unseen,
+  onClick,
+  children,
+}: {
+  current: boolean
+  label: string
+  unseen?: boolean
+  onClick: () => void
+  children: string
+}) {
+  return (
+    <button type="button" aria-current={current ? 'page' : undefined} aria-label={label} onClick={onClick}>
+      {children}
+      {unseen && <span className="dot" aria-hidden="true" />}
+    </button>
+  )
+}
+
+function SiteFooter() {
+  const { dispatch } = useDemo()
+  function go(view: ViewId) {
+    dispatch({ type: 'NAVIGATE', view })
+  }
+  return (
+    <footer className="site-footer">
+      <div className="wrap footer-grid">
+        <div>
+          <p className="mark-text">Brewly</p>
+          <p>{FOOTER.company}</p>
+          <p>{FOOTER.language}</p>
+        </div>
+        <div>
+          <p className="kicker">Legal placeholders</p>
+          <button type="button" className="linkish" onClick={() => go('impressum')}>
+            Impressum
+          </button>
+          <button type="button" className="linkish" onClick={() => go('privacy')}>
+            Privacy policy
+          </button>
+          <button type="button" className="linkish" onClick={() => go('withdrawal')}>
+            Withdrawal right
+          </button>
+        </div>
+        <div>
+          <p className="kicker">Demo</p>
+          <button type="button" className="linkish" onClick={() => go('ops')}>
+            Agent Ops
+          </button>
+          <button type="button" className="linkish" onClick={() => go('companion')}>
+            Companion
+          </button>
+          <p>{FOOTER.withdrawal}</p>
+        </div>
+      </div>
+      <div className="wrap ce-line">
+        <p>{FOOTER.ce}</p>
+      </div>
+    </footer>
+  )
+}

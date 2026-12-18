@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest'
+import { auditCorpus, classify, getScenario, PRESET_EMAIL, SCENARIO_KINDS } from './content'
+import { createInitialState, reducer, type AppState } from './model'
+import type { TicketDraft } from './types'
+
+const AT = '2026-12-18T08:00:00.000Z'
+const BANNED =
+  /pill|supplement|medicin|medication|health|wellness|vitamin|pharma|dosage|\bdose\b|prescription|\bdrug\b|\bpatient\b/i
+
+function start(draft: TicketDraft, state = createInitialState()): AppState {
+  return reducer(state, { type: 'START', ticket: draft, at: AT })
+}
+
+function drive(state: AppState): AppState {
+  let next = state
+  let guard = 0
+  while (next.pipeline?.pending && !next.pipeline.waitingFor && !next.pipeline.done && guard < 20) {
+    next = reducer(next, { type: 'COMMIT', at: AT })
+    guard += 1
+  }
+  return next
+}
+
+function finish(draft: TicketDraft): AppState {
+  let state = drive(start(draft))
+  state = reducer(state, { type: 'APPROVE', gate: 'merge', at: AT })
+  state = drive(state)
+  state = reducer(state, { type: 'APPROVE', gate: 'reply', at: AT })
+  return state
+}
+
+describe('classify', () => {
+  it('maps the preset daylight-saving email to the clock fault', () => {
+    expect(classify(PRESET_EMAIL.body)).toBe('dst')
+    expect(classify('wifi keeps dropping after the router restarts')).toBe('wifi')
+    expect(classify('pod reads empty but leaf was left')).toBe('pod')
+    expect(classify('oolong is too cold')).toBe('temp')
+    expect(classify('the app feels odd today')).toBe('generic')
+  })
+})
+
+describe('script contract', () => {
+  it('keeps both human gates and publishes only between them', () => {
+    for (const kind of SCENARIO_KINDS) {
+      const steps = getScenario(kind)
+      expect(steps.kind).toBe(kind)
+    }
+    const state = start(PRESET_EMAIL)
+    const ids = state.pipeline?.steps.map((step) => step.id) ?? []
+    expect(ids).toEqual([
+      'open',
+      'triage',
+      'supply',
+      'engineering',
+      'gate-merge',
+      'legal',
+      'funding',
+      'docs',
+      'marketing',
+      'reply',
+    ])
+    const mergeAt = ids.indexOf('gate-merge')
+    const docsAt = ids.indexOf('docs')
+    const replyAt = ids.indexOf('reply')
+    expect(mergeAt).toBeGreaterThan(ids.indexOf('engineering'))
+    expect(docsAt).toBeGreaterThan(mergeAt)
+    expect(replyAt).toBeGreaterThan(docsAt)
+    expect(state.pipeline?.steps[mergeAt]?.gate).toBe('merge')
+    expect(state.pipeline?.steps[docsAt]?.effect).toBe('publish')
+    expect(state.pipeline?.steps[replyAt]?.gate).toBe('reply')
+  })
+
+  it('keeps public copy free of personal mail and out-of-scope topics', () => {
+    expect(auditCorpus()).not.toMatch(BANNED)
+    for (const kind of SCENARIO_KINDS) {
+      const scenario = getScenario(kind)
+      const reply = scenario.reply({ ...PRESET_EMAIL, scenario: kind })
+      const published = JSON.stringify(scenario.release) + reply.subject + reply.body
+      expect(published).not.toContain('@')
+      expect(published).not.toContain('lena.hofer')
+      expect(published).not.toMatch(BANNED)
+    }
+  })
+})
+
+describe('approval loop', () => {
+  it('updates the changelog only after release approval, then resolves on the reply', () => {
+    let state = drive(start(PRESET_EMAIL))
+    expect(state.pipeline?.waitingFor).toBe('merge')
+    expect(state.tickets[0]?.status).toBe('awaiting_release')
+    expect(state.changelog.map((entry) => entry.version)).toEqual(['1.2.0', '1.1.0', '1.0.0'])
+
+    state = reducer(state, { type: 'APPROVE', gate: 'merge', at: AT })
+    expect(state.tickets[0]?.status).toBe('releasing')
+    expect(state.changelog.some((entry) => entry.version === '1.2.1')).toBe(false)
+
+    state = drive(state)
+    expect(state.pipeline?.waitingFor).toBe('reply')
+    expect(state.tickets[0]?.status).toBe('reply_drafted')
+    expect(state.changelog[0]).toMatchObject({
+      version: '1.2.1',
+      fresh: true,
+      text: expect.stringContaining('daylight-saving'),
+    })
+    expect(state.faqs[0]?.q).toMatch(/shift by an hour/)
+    expect(state.firmware).toBe('1.2.1')
+    expect(state.deviceNotice.tone).toBe('good')
+    expect(JSON.stringify(state.changelog) + JSON.stringify(state.faqs)).not.toContain('Lena')
+    expect(JSON.stringify(state.changelog)).not.toContain('BREW-DEMO')
+
+    state = reducer(state, { type: 'APPROVE', gate: 'reply', at: AT })
+    expect(state.tickets[0]?.status).toBe('resolved')
+    expect(state.pipeline?.done).toBe(true)
+    expect(state.feed.map((item) => item.author)).toEqual([
+      'orchestrator',
+      'support',
+      'supply',
+      'engineering',
+      'orchestrator',
+      'you',
+      'legal',
+      'funding',
+      'webdocs',
+      'marketing',
+      'support',
+      'you',
+    ])
+    expect(state.feed.map((item) => item.body).join('\n')).not.toContain('@')
+  })
+
+  it('ignores an early approval and a second reply click', () => {
+    const opened = start(PRESET_EMAIL)
+    const ignored = reducer(opened, { type: 'APPROVE', gate: 'merge', at: AT })
+    expect(ignored.tickets[0]?.mergeApproved).toBe(false)
+    const done = finish(PRESET_EMAIL)
+    const again = reducer(done, { type: 'APPROVE', gate: 'reply', at: AT })
+    expect(again.tickets[0]?.status).toBe('resolved')
+    expect(again.feed.filter((item) => item.kind === 'approval')).toHaveLength(2)
+  })
+
+  it('publishes a different note for a Wi-Fi report', () => {
+    const done = finish({
+      source: 'companion',
+      fromName: 'Demo customer',
+      fromEmail: 'person@gmail.com',
+      subject: 'wifi keeps dropping',
+      body: 'The brewer goes offline when the router restarts.',
+      device: 'Studio',
+    })
+    expect(done.tickets[0]?.fromEmail).toBe('customer@example.com')
+    expect(done.tickets[0]?.scenario).toBe('wifi')
+    expect(done.changelog[0]?.version).toBe('1.2.2')
+  })
+
+  it('does not copy a typed address into the changelog', () => {
+    const done = finish({
+      source: 'companion',
+      fromName: '<img onerror=alert(1)>',
+      fromEmail: 'real.person@gmail.com',
+      subject: 'pod reads empty',
+      body: 'The pod still has leaf but shows empty. Contact me at real.person@gmail.com',
+      device: 'Kitchen',
+    })
+    const ticket = done.tickets[0]
+    expect(ticket?.fromName).not.toContain('<')
+    expect(ticket?.fromEmail).toBe('customer@example.com')
+    expect(ticket?.scenario).toBe('pod')
+    const published = JSON.stringify(done.changelog) + JSON.stringify(done.faqs) + done.deviceNotice.body
+    expect(published).not.toContain('gmail.com')
+    expect(published).not.toContain('<')
+    expect(done.changelog[0]?.version).toBe('1.2.3')
+  })
+
+  it('queues a second case until the first is finished, then resets', () => {
+    let state = start(PRESET_EMAIL)
+    const first = state.tickets[0]?.id
+    state = start(
+      {
+        source: 'companion',
+        fromName: 'Demo customer',
+        fromEmail: 'customer@example.com',
+        subject: 'wifi keeps dropping',
+        body: 'The link drops every morning.',
+        device: 'Office',
+      },
+      state,
+    )
+    expect(state.tickets).toHaveLength(2)
+    expect(state.tickets[0]?.queued).toBe(true)
+    expect(state.selectedTicketId).toBe(first)
+    state = reducer(state, { type: 'SELECT', id: state.tickets[0]!.id })
+    expect(state.selectedTicketId).toBe(first)
+
+    state = reducer(state, { type: 'SET_SPEED', speed: 'fast' })
+    state = reducer(state, { type: 'RESET' })
+    expect(state.speed).toBe('fast')
+    expect(state.view).toBe('ops')
+    expect(state.tickets).toHaveLength(0)
+    expect(state.firmware).toBe('1.2.0')
+    expect(state.changelog.map((entry) => entry.version)).toEqual(['1.2.0', '1.1.0', '1.0.0'])
+  })
+})

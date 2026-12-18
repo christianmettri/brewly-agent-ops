@@ -1,0 +1,418 @@
+import { useEffect, useRef } from 'react'
+import { DiffBlock, formatClock } from '../components'
+import { AGENTS, getScenario, PRESET_EMAIL, STATUS_LABEL } from '../content'
+import { agentPhase, isRunning, type AgentPhase, type FeedItem } from '../model'
+import { useDemo } from '../store'
+import type { Ticket } from '../types'
+
+const PHASE_LABEL: Record<AgentPhase, string> = {
+  idle: 'Idle',
+  directing: 'Directing',
+  working: 'Working',
+  hold: 'Needs you',
+  done: 'Done',
+}
+
+export function Ops() {
+  const { state, dispatch } = useDemo()
+  const ticket = state.tickets.find((item) => item.id === state.selectedTicketId) ?? null
+  const scenario = ticket ? getScenario(ticket.scenario) : null
+  const running = isRunning(state)
+  const waiting =
+    state.pipeline && ticket && state.pipeline.ticketId === ticket.id && !state.pipeline.done
+      ? state.pipeline.waitingFor
+      : null
+  const pending =
+    state.pipeline && state.pipeline.pending && !state.pipeline.waitingFor && !state.pipeline.done
+      ? state.pipeline.steps[state.pipeline.index]
+      : undefined
+  const showLive = Boolean(pending && state.pipeline?.ticketId === ticket?.id)
+  const openCases = state.tickets.filter((item) => item.status !== 'resolved' && !item.queued).length
+  const lock = useRef(false)
+
+  function simulate() {
+    if (lock.current) return
+    lock.current = true
+    window.setTimeout(() => {
+      lock.current = false
+    }, 700)
+    dispatch({ type: 'START', at: new Date().toISOString(), ticket: PRESET_EMAIL })
+  }
+
+  function approve(gate: 'merge' | 'reply') {
+    dispatch({ type: 'APPROVE', gate, at: new Date().toISOString() })
+  }
+
+  return (
+    <div className="ops wrap">
+      <div className="ops-toolbar">
+        <div>
+          <p className="kicker">Brewly · Vienna · EU</p>
+          <h1>Company OS</h1>
+          <p className="lede">Eight agents run the fictional company. Two decisions stay with you: merging a release, and marking a customer reply sent.</p>
+          <p className="legal-inline">
+            <button type="button" className="linkish" onClick={() => dispatch({ type: 'NAVIGATE', view: 'impressum' })}>
+              Impressum
+            </button>
+            <button type="button" className="linkish" onClick={() => dispatch({ type: 'NAVIGATE', view: 'privacy' })}>
+              Privacy policy
+            </button>
+            <button type="button" className="linkish" onClick={() => dispatch({ type: 'NAVIGATE', view: 'withdrawal' })}>
+              Withdrawal right
+            </button>
+          </p>
+        </div>
+        <div className="ops-actions">
+          <button type="button" className="simulate" data-testid="simulate-email" onClick={simulate}>
+            <span>{running ? 'Queue another sample email' : 'Simulate incoming customer email'}</span>
+            <small>Preset bug: brew schedule fires an hour late after a daylight-saving change.</small>
+          </button>
+          <div className="speed" role="group" aria-label="Demo speed">
+            <button
+              type="button"
+              aria-pressed={state.speed === 'walk'}
+              onClick={() => dispatch({ type: 'SET_SPEED', speed: 'walk' })}
+            >
+              Walkthrough
+            </button>
+            <button
+              type="button"
+              aria-pressed={state.speed === 'fast'}
+              data-testid="speed-fast"
+              onClick={() => dispatch({ type: 'SET_SPEED', speed: 'fast' })}
+            >
+              Fast
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn-ghost"
+            data-testid="reset-demo"
+            onClick={() => dispatch({ type: 'RESET' })}
+          >
+            Reset demo
+          </button>
+        </div>
+      </div>
+
+      <dl className="metrics">
+        <div>
+          <dt>Open cases</dt>
+          <dd>{openCases}</dd>
+        </div>
+        <div>
+          <dt>Field firmware</dt>
+          <dd data-testid="field-firmware">{state.firmware}</dd>
+        </div>
+        <div>
+          <dt>Units on the demo ledger</dt>
+          <dd>1,240</dd>
+        </div>
+        <div>
+          <dt>Human gates</dt>
+          <dd>On</dd>
+        </div>
+      </dl>
+      <p className="fine metric-note">1,240 is a sample figure. It is not a count of real machines.</p>
+
+      <div className="ops-grid">
+        <aside className="agents" aria-label="Agent team">
+          <h2>The team</h2>
+          <ul>
+            {AGENTS.map((agent) => {
+              const phase = agentPhase(agent.id, state, ticket)
+              return (
+                <li key={agent.id} className={`agent phase-${phase}`}>
+                  <span className="letter" aria-hidden="true">
+                    {agent.letter}
+                  </span>
+                  <div>
+                    <strong>{agent.name}</strong>
+                    <em>{PHASE_LABEL[phase]}</em>
+                    <p>{agent.role}</p>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </aside>
+
+        <section className="feed" aria-label="Activity">
+          <div className="chips">
+            {state.tickets.map((item) => (
+              <div key={item.id} className="chip-row">
+                <button
+                  type="button"
+                  aria-pressed={item.id === state.selectedTicketId}
+                  onClick={() => dispatch({ type: 'SELECT', id: item.id })}
+                >
+                  {item.id}
+                  <small>{item.queued ? 'Queued' : STATUS_LABEL[item.status]}</small>
+                </button>
+                {item.queued && (
+                  <button
+                    type="button"
+                    disabled={running}
+                    onClick={() => dispatch({ type: 'RUN_QUEUED', id: item.id, at: new Date().toISOString() })}
+                  >
+                    Run
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {!ticket && (
+            <div className="empty-case">
+              <h2>No live case</h2>
+              <p>The team is idle. Simulate the daylight-saving email, or file a report in the companion. The release and the reply will both stop for your approval.</p>
+            </div>
+          )}
+          {showLive && pending && (
+            <div className="feed-live">
+              <span className="pulse" aria-hidden="true" />
+              <p>{pending.working}</p>
+            </div>
+          )}
+          {ticket && <FeedList ticket={ticket} />}
+        </section>
+
+        <aside className="case">
+          {!ticket || !scenario ? (
+            <p>The dossier fills in when a case starts. The changelog preview below is the same list as the store.</p>
+          ) : (
+            <>
+              <p className="kicker">
+                {ticket.id} · {ticket.source === 'email' ? 'Sample email' : 'Companion report'}
+              </p>
+              <p className="status-xl" data-testid="ticket-status" key={ticket.status}>
+                {STATUS_LABEL[ticket.status]}
+              </p>
+              <article className="email-card">
+                <p className="fine">
+                  {ticket.source === 'email'
+                    ? 'Invented sender · not a real inbox'
+                    : 'Filed in the companion · not emailed'}
+                </p>
+                <p>
+                  <strong>{ticket.fromName}</strong> · {ticket.fromEmail}
+                </p>
+                <h2>{ticket.subject}</h2>
+                <p className="prose">{ticket.body}</p>
+                <p className="fine">
+                  {ticket.device} · sample id BREW-DEMO-{ticket.id.replace('BRL-', '')}. This id is not published on the
+                  storefront.
+                </p>
+              </article>
+
+              {ticket.revealed.includes('engineering') && (
+                <div className="pr">
+                  <header>
+                    <span>brewly/firmware #{scenario.pr.number}</span>
+                    <strong>{ticket.mergeApproved ? 'Merged in this demo' : 'Open'}</strong>
+                  </header>
+                  <p>{scenario.pr.title}</p>
+                  <ul>
+                    {scenario.pr.files.map((file) => (
+                      <li key={file}>{file}</li>
+                    ))}
+                  </ul>
+                  <p className="fine">Mock pull request. Nothing is pushed to a real repository.</p>
+                  <button
+                    type="button"
+                    className="linkish"
+                    onClick={() => document.getElementById(`${ticket.id}-engineering`)?.scrollIntoView({ block: 'nearest' })}
+                  >
+                    View the diff in the feed
+                  </button>
+                </div>
+              )}
+
+              {ticket.revealed.includes('legal') && (
+                <p className="verdict">GDPR gatekeeper: clear. Public text has no personal data. The send still needs you.</p>
+              )}
+
+              {ticket.revealed.includes('reply') && (
+                <article className="reply">
+                  <header>
+                    <span>{ticket.replyApproved ? 'Marked sent in this demo' : 'Draft · not sent'}</span>
+                  </header>
+                  <h3>{scenario.reply(ticket).subject}</h3>
+                  <p className="prose">{scenario.reply(ticket).body}</p>
+                </article>
+              )}
+
+              <div className="gates">
+                <button
+                  type="button"
+                  className={waiting === 'merge' ? 'btn-approve attention' : 'btn-approve'}
+                  data-testid="approve-merge"
+                  disabled={waiting !== 'merge'}
+                  onClick={() => approve('merge')}
+                >
+                  {ticket.mergeApproved ? 'Merge approved' : 'Approve merge and release'}
+                </button>
+                <p className="hint">
+                  {ticket.mergeApproved
+                    ? 'You approved this release.'
+                    : waiting === 'merge'
+                      ? 'The release stops here until you approve.'
+                      : 'Agents are still working toward the pull request.'}
+                </p>
+                <button
+                  type="button"
+                  className={waiting === 'reply' ? 'btn-approve attention' : 'btn-approve'}
+                  data-testid="approve-reply"
+                  disabled={waiting !== 'reply'}
+                  onClick={() => approve('reply')}
+                >
+                  {ticket.replyApproved ? 'Reply approved' : 'Approve customer reply'}
+                </button>
+                <p className="hint">
+                  {ticket.replyApproved
+                    ? 'Marked sent inside this demo. No email left the browser.'
+                    : waiting === 'reply'
+                      ? 'Nothing is transmitted. Approving resolves the ticket.'
+                      : 'The reply is drafted after the changelog is published.'}
+                </p>
+              </div>
+            </>
+          )}
+
+          <div className="mini-log" data-testid="mini-changelog">
+            <header>
+              <h2>Storefront changelog</h2>
+              <button
+                type="button"
+                className="linkish"
+                onClick={() => dispatch({ type: 'NAVIGATE', view: 'store', scrollTo: 'changelog' })}
+              >
+                Open
+              </button>
+            </header>
+            <p className="fine">Same list as the store. It changes after you approve a release, when the docs agent publishes.</p>
+            <ol>
+              {state.changelog.slice(0, 4).map((entry) => (
+                <li key={entry.version} className={entry.fresh ? 'fresh' : undefined}>
+                  <strong>{entry.version}</strong>
+                  {entry.fresh && <em className="just"> Just published</em>}
+                  <span className="mini-log-text"> {entry.text}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </aside>
+      </div>
+
+      {waiting === 'merge' && scenario && (
+        <div className="approve-bar">
+          <div>
+            <strong>Release is waiting</strong>
+            <p>PR #{scenario.pr.number} is not merged. The changelog is still the previous one.</p>
+          </div>
+          <button type="button" className="btn-approve" data-testid="approve-merge" onClick={() => approve('merge')}>
+            Approve merge and release
+          </button>
+        </div>
+      )}
+      {waiting === 'reply' && (
+        <div className="approve-bar">
+          <div>
+            <strong>Reply is waiting</strong>
+            <p>Nothing is emailed. Approving marks it sent inside this demo and resolves the ticket.</p>
+          </div>
+          <button type="button" className="btn-approve" data-testid="approve-reply" onClick={() => approve('reply')}>
+            Approve customer reply
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FeedList({ ticket }: { ticket: Ticket }) {
+  const { state } = useDemo()
+  const items = state.feed.filter((item) => item.ticketId === ticket.id)
+  const endRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [items.length])
+
+  return (
+    <div className="feed-list">
+      {items.map((item) => (
+        <FeedCard key={item.id} item={item} ticket={ticket} />
+      ))}
+      <div ref={endRef} />
+    </div>
+  )
+}
+
+function FeedCard({ item, ticket }: { item: FeedItem; ticket: Ticket }) {
+  const agent = item.author === 'you' ? null : AGENTS.find((entry) => entry.id === item.author)
+  const scenario = getScenario(ticket.scenario)
+  return (
+    <article className={`feed-item kind-${item.kind}`} id={item.stepId ? `${ticket.id}-${item.stepId}` : undefined}>
+      <header>
+        <span className="letter" aria-hidden="true">
+          {item.author === 'you' ? 'You' : agent?.letter}
+        </span>
+        <div>
+          <strong>{item.author === 'you' ? 'You' : agent?.name}</strong>
+          <time dateTime={item.at}>{formatClock(item.at)}</time>
+        </div>
+      </header>
+      <h3>{item.title}</h3>
+      <p className="prose">{item.body}</p>
+      {item.tags && (
+        <ul className="tags">
+          {item.tags.map((tag) => (
+            <li key={tag}>{tag}</li>
+          ))}
+        </ul>
+      )}
+      {item.kind === 'engineering' && (
+        <>
+          <div className="pr">
+            <header>
+              <span>brewly/firmware #{scenario.pr.number}</span>
+              <strong>{ticket.mergeApproved ? 'Merged in this demo' : 'Open'}</strong>
+            </header>
+            <p>{scenario.pr.title}</p>
+          </div>
+          <DiffBlock diff={scenario.diff} />
+          <ol className="plan">
+            {scenario.testPlan.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ol>
+        </>
+      )}
+      {item.kind === 'legal' && (
+        <ul className="checks">
+          {scenario.checks.map((check) => (
+            <li key={check.label}>
+              <span>Pass</span>
+              <div>
+                <strong>{check.label}</strong>
+                <p>{check.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {item.kind === 'docs' && (
+        <div className="doc-snippet">
+          <span>{scenario.release.docTitle}</span>
+          <p>{scenario.release.docBody}</p>
+        </div>
+      )}
+      {item.kind === 'reply' && (
+        <article className="reply">
+          <h3>{scenario.reply(ticket).subject}</h3>
+          <p className="prose">{scenario.reply(ticket).body}</p>
+        </article>
+      )}
+    </article>
+  )
+}
