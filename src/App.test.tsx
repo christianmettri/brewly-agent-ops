@@ -69,12 +69,12 @@ it('publishes the changelog after release approval and resolves the ticket after
   fireEvent.click(primary().getByRole('button', { name: 'Agent Ops' }))
   fireEvent.click(screen.getByTestId('run-demo'))
   await advanceUntil(() =>
-    screen.getAllByTestId('approve-merge').some((button) => !(button as HTMLButtonElement).disabled),
+    screen.queryAllByTestId('approve-merge').some((button) => !(button as HTMLButtonElement).disabled),
   )
   expect(screen.getByTestId('mini-changelog').textContent).not.toContain('1.2.1')
   fireEvent.click(screen.getAllByTestId('approve-merge').find((button) => !(button as HTMLButtonElement).disabled)!)
   await advanceUntil(() =>
-    screen.getAllByTestId('approve-reply').some((button) => !(button as HTMLButtonElement).disabled),
+    screen.queryAllByTestId('approve-reply').some((button) => !(button as HTMLButtonElement).disabled),
   )
   expect(screen.getByTestId('mini-changelog').textContent).toContain('1.2.1')
   expect(screen.getByTestId('field-firmware').textContent).toBe('1.2.1')
@@ -107,7 +107,7 @@ it('sends a contact note into Agent Ops without a server write', async () => {
   fireEvent.click(screen.getByTestId('contact-send'))
   expect(screen.getByRole('heading', { name: /2 approval gates/ })).toBeTruthy()
   expect(screen.getByText('The checkout says €194')).toBeTruthy()
-  expect(screen.getByText(/m\*\*\*@example\.com/)).toBeTruthy()
+  expect(screen.getAllByText(/m\*\*\*@example\.com/).length).toBeGreaterThan(0)
   expect(screen.queryByText(/gmail.com/)).toBeNull()
   const saved = localStorage.getItem('brewly-contact') ?? ''
   expect(saved).toContain('€194')

@@ -4,7 +4,9 @@
 
 Live demo: **https://brewly.apps.grok.bot** · [Companion app /companion](https://brewly.apps.grok.bot/companion) · [Stage split view /stage](https://brewly.apps.grok.bot/stage) · Agent Ops is in the top navigation.
 
-Daylight-saving fix, changelog 1.2.1: [branch `fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) · [compare with main](https://github.com/christianmettri/brewly-agent-ops/compare/main...fix/dst-1.2.1). On that branch `npm test` is green: **20 passed (20)**. This demo branch keeps the bug planted, so its DST test stays red until that fix lands.
+![Agent Ops, with a case card in five steps](docs/agent-ops.png)
+
+Daylight-saving fix, changelog 1.2.1: [branch `fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) · [compare with main](https://github.com/christianmettri/brewly-agent-ops/compare/main...fix/dst-1.2.1) · [PR #1](https://github.com/christianmettri/brewly-agent-ops/pull/1). On that branch `npm test` is green: **20 passed (20)**. This demo branch keeps the bug planted, so its DST test stays red until that fix lands. The pull request is open and unmerged.
 
 > Brewly is a **fictional** EU smart loose-leaf tea dispenser (€149 incl. VAT, Vienna), invented for the Grok Build (Cursor) Hackathon Vienna on 18 Dec 2026. The checkout takes no payment and **no email is ever sent automatically**. Built and presented solo by Christian Mettri.
 
@@ -27,6 +29,19 @@ Open Agent Ops and press **Run the demo**. Five agents work a daylight-saving ca
 
 A Grok Bot routine outside this repo can also post the same case to the desk. The dashboard polls that shared case.
 
+## By the numbers
+
+- **5** agents
+- **2** approval gates
+- **0** emails sent automatically
+- **0** payments
+- **2** founder clicks per case
+- **3** planted bugs
+- **20** tests (`npm test` on this branch: 1 failed | 19 passed (20); on [PR #1](https://github.com/christianmettri/brewly-agent-ops/pull/1): 20 passed (20))
+- CI green on [PR #1](https://github.com/christianmettri/brewly-agent-ops/pull/1)
+
+Evidence for the live routine and the fix: [docs/agent-run-log.md](docs/agent-run-log.md).
+
 | Criterion | Weight | How Brewly scores | Verify in the repo |
 |---|---|---|---|
 | **Agent capability** | 30% | Five specialised roles hand off in sequence: Support & Triage, Engineering, QA, GDPR & Compliance, Docs & Release. Each role posts its own step to a shared desk, and the status advances from `open` to `triaged`, `awaiting release approval`, `release approved`, `reply awaiting approval` and `resolved`. Two enforced approval gates sit in between. | Roles: `src/content.ts` (`AGENTS`). Step contract and status logic: `api/desk.ts` (`derive`, `postAgentRun`). Gates enforced server-side: `api/desk.ts` (`postState`). Tests: `src/server/desk.test.ts` ("rejects a missing or wrong desk key on every write") |
@@ -43,7 +58,7 @@ You don't need us. Every step below runs against the public repo and the live ap
 
 **A. Watch the agents (browser, 1 min)**
 1. Open https://brewly.apps.grok.bot → **Agent Ops** → **Run the demo**.
-2. Watch Support & Triage → Engineering → QA → GDPR & Compliance → Docs & Release. It stops at **Approve merge and release** and **Approve customer reply**; click both.
+2. The case card walks five steps: **Issue**, **Agents working**, **Why it happened**, **Proposed fix** (**Approve fix**), then **Customer reply** (**Approve reply**). Click both approvals.
 3. Open the **Store**: changelog now shows **1.2.1**; the case shows **Resolved**. **Reset demo** puts it back.
 
 Or write your own complaint at /contact and watch the agents pick it up.
@@ -57,7 +72,7 @@ git checkout fix/dst-1.2.1
 npm test                                         # GREEN: Tests  20 passed (20)
 git diff main..fix/dst-1.2.1 -- src/firmware     # the actual fix, a few lines in schedule.ts
 ```
-The pull request from `fix/dst-1.2.1` into `main` is the Engineering agent's output; it is deliberately **not merged**, because merging is a human gate.
+[PR #1](https://github.com/christianmettri/brewly-agent-ops/pull/1) from `fix/dst-1.2.1` into `main` is the Engineering agent's output. It is open and deliberately **not merged**, because merging is a human gate. GitHub Actions on that pull request completed successfully.
 
 **C. Check the human gate is real, not just a button (terminal, 30 s)**
 ```bash
@@ -139,11 +154,11 @@ The orchestrator is plain code, not a sixth agent (`src/views/Ops.tsx`: "The orc
 
 | Time | Screen | What happens |
 |---|---|---|
-| 0:00 | Agent Ops | Hero: a company run by AI agents. Press **Run the demo**. |
-| 0:20 | Agent Ops | The five agent cards light up in order for the daylight-saving case. The Kitchen unit was scheduled for 07:30 and poured at 08:30. |
-| 0:45 | **Gate 1** | Press **Approve merge and release**. The store changelog shows 1.2.1. |
-| 1:10 | **Gate 2** | Press **Approve customer reply**. The ticket shows **Resolved**. No email is sent. |
-| 1:30 | Agent Ops | Two cards are already waiting: €194 at checkout, and a 7-day withdrawal. **Approve fix** and **Approve reply** correct them in this browser. |
+| 0:00 | Agent Ops | Press **Run the demo**. The daylight-saving card opens on step 1, **Issue**. |
+| 0:20 | Agent Ops | Step 2, **Agents working**: Support & Triage, Engineering, QA, GDPR & Compliance, and Docs & Release check off. Walkthrough animates them. Fast shows them at once. |
+| 0:45 | Agent Ops | Step 3, **Why it happened**: the brew clock adds the daylight-saving shift on top of an offset that already includes it, so 07:30 pours at 08:30. Step 4, **Proposed fix**, shows the diff and the QA result. Press **Approve fix**. The store changelog shows 1.2.1. |
+| 1:10 | Agent Ops | Step 5, **Customer reply**, appears only after the fix is approved. It says the reply is not sent automatically. Press **Approve reply**. The card shows **Resolved ✓**. |
+| 1:30 | Agent Ops | The €194 checkout card and the 7-day withdrawal card use the same five steps. **Approve fix** sets €149 or 14 days in this browser. **Approve reply** resolves the card. |
 | 1:50 | Agent Ops | **Reset demo** puts the bugs back and clears the live case. |
 
 `/stage` shows the phone and Agent Ops together. **Report a problem** on the phone starts the same daylight-saving case. It does not send mail.
@@ -161,7 +176,9 @@ The orchestrator is plain code, not a sixth agent (`src/views/Ops.tsx`: "The orc
 ## 7. How Grok Build was used
 
 1. **Builder.** Grok Build (Cursor cloud agent) created and iterated the whole app: React + Vite front end, serverless desk API, Postgres storage, PGlite local fallback, Vitest suite and CI workflow. See `git log`.
-2. **Engineering agent.** The Engineering role's fix is the branch [`fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/compare/main...fix/dst-1.2.1), changelog 1.2.1. On that branch the DST test passes.
+2. **Engineering agent.** The Engineering role's fix is [PR #1](https://github.com/christianmettri/brewly-agent-ops/pull/1) on [`fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1), changelog 1.2.1. On that branch the DST test passes. The pull request is open and unmerged.
+
+**How Grok Build kept a human in the loop.** Grok Build's own security review blocked publishing twice: once because anyone could write the gates, and once because the customer's text was on the public case. The fix is commit `7dbaec5` (18 Dec 2026, 16:32 Europe/Vienna): every write checks the founder key's hash, and the public view is only an anonymized label, status, agent names, and gates. Commit `514e18f` (16:34 Europe/Vienna the same day) keeps those writes behind the key. The app published after that. The two founder clicks, **Approve fix** and **Approve reply**, are still required before a changelog or a reply is marked done, and no email is sent.
 3. **Fast debugging loop.** Deployment failures were diagnosed from the live endpoints and function behaviour, then fixed by the same cloud agent: lazy loading, explicit ESM filenames (`.js`) for the desk module, and `pg` bundled into the functions (`vercel.json`).
 4. **Published with Grok Build** as a public fictional demo at https://brewly.apps.grok.bot.
 

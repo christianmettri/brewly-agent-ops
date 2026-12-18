@@ -18,7 +18,7 @@ export function Contact() {
     const fromName = name.trim() || 'Demo customer'
     const subjectText = subject.trim() || SUBJECT_EXAMPLE
     const body = message.trim() || MESSAGE_EXAMPLE
-    const masked = maskContactEmail(email.trim() || 'mara@example.com')
+    const masked = maskContactEmail(email.trim() || 'christian@example.com')
     const scenario = routeComplaint(`${subjectText}\n${body}`)
     const at = new Date().toISOString()
     window.localStorage.setItem(
@@ -50,7 +50,7 @@ export function Contact() {
       <form onSubmit={send}>
         <label>
           Name
-          <input value={name} autoComplete="name" placeholder="Mara Leitner" onChange={(event) => setName(event.target.value)} />
+          <input value={name} autoComplete="name" placeholder="Christian Mettri" onChange={(event) => setName(event.target.value)} />
         </label>
         <label>
           Email
@@ -58,7 +58,7 @@ export function Contact() {
             type="email"
             value={email}
             autoComplete="email"
-            placeholder="mara@example.com"
+            placeholder="christian@example.com"
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
