@@ -1,7 +1,7 @@
 export const runtime = 'nodejs'
 
 const EMPTY = { ticket: null, gates: { merge: 'locked', reply: 'locked' }, status: 'idle' }
-const IDLE_HEADERS = { 'cache-control': 'no-store', 'x-brewly-rev': '15' }
+const IDLE_HEADERS = { 'cache-control': 'no-store', 'x-brewly-rev': '16' }
 
 function failureCode(error: unknown): string {
   const message = error instanceof Error ? error.message : ''
@@ -15,10 +15,10 @@ function failureCode(error: unknown): string {
   return 'query'
 }
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   try {
     const { getState } = await import('./desk.js')
-    return await getState()
+    return await getState(request)
   } catch (error) {
     return Response.json(EMPTY, {
       status: 200,

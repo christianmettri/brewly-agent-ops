@@ -690,7 +690,10 @@ input, textarea, select {
 
 .ops { padding: 8px 0 28px; }
 
-.ops h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); }
+.ops h1 { font-size: clamp(2.6rem, 5vw, 4rem); letter-spacing: -0.03em; }
+
+.founder-key { display: flex; gap: 8px; align-items: center; font-weight: 650; }
+.founder-key input { min-height: 44px; border: 1px solid #111; border-radius: 10px; padding: 0 10px; }
 
 .inbox {
   display: grid;

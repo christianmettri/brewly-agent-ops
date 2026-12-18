@@ -17,23 +17,24 @@ export type AgentId = 'support' | 'engineering' | 'qa' | 'gdpr' | 'docs'
 export interface RemoteStep {
   agent: AgentId
   status: string
-  summary: string
-  evidence: string
-  output: string
+  summary?: string
+  evidence?: string
+  output?: string
 }
 
 export interface RemoteTicket {
   id: string
-  from: string
-  subject: string
-  body: string
-  steps: RemoteStep[]
-  pr_url: string | null
-  reply_draft: string | null
-  changelog: string | null
-  mergeApproved: boolean
-  replyApproved: boolean
   status: string
+  label?: string
+  from?: string
+  subject?: string
+  body?: string
+  steps: RemoteStep[]
+  pr_url?: string | null
+  reply_draft?: string | null
+  changelog?: string | null
+  mergeApproved?: boolean
+  replyApproved?: boolean
 }
 
 export interface RemoteState {

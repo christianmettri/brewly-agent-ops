@@ -224,7 +224,7 @@ function applyRemote(state: AppState, remote: RemoteState): AppState {
     return { ...base, remote }
   }
   const release = getScenario('dst').release
-  const text = safeChangelog(ticket.changelog) ?? release.changelog
+  const text = safeChangelog(ticket.changelog ?? null) ?? release.changelog
   if (state.changelog.some((entry) => entry.version === release.version)) {
     return { ...state, remote, remotePublished: true }
   }

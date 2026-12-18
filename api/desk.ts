@@ -1,4 +1,7 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { sql, storeKind } from './db.js'
+
+const DESK_KEY_SHA256 = '97a2d454a118dd909d89d24980b9b354cf54f5392f86a446970a033657839e35'
 
 type AgentId = 'support' | 'engineering' | 'qa' | 'gdpr' | 'docs'
 
@@ -84,37 +87,37 @@ async function save(slot: Slot): Promise<void> {
   ])
 }
 
-const postClock = globalThis as unknown as { brewlyPostHits?: number[]; brewlyPostByIp?: Record<string, number[]> }
+const postClock = globalThis as unknown as { brewlyFailAll?: number[]; brewlyFailByKey?: Record<string, number[]> }
 const CASE_MS = 30 * 60 * 1000
 
-function clientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for') ?? request.headers.get('x-real-ip') ?? ''
-  return (forwarded.split(',')[0] ?? '').trim().slice(0, 80) || 'local'
+function keyOk(header: string | null): boolean {
+  const given = (header ?? '').trim()
+  if (!given) return false
+  const hash = createHash('sha256').update(given).digest('hex')
+  const left = new TextEncoder().encode(hash)
+  const right = new TextEncoder().encode(DESK_KEY_SHA256)
+  if (left.length !== right.length) return false
+  return timingSafeEqual(left, right)
 }
 
-function allowPost(request: Request): boolean {
+function rejectKey(header: string | null): Response {
   const now = Date.now()
-  const ip = clientIp(request)
-  const all = (postClock.brewlyPostHits ?? []).filter((at) => now - at < 60_000)
-  const byIp = postClock.brewlyPostByIp ?? {}
-  const mine = (byIp[ip] ?? []).filter((at) => now - at < 60_000)
-  if (all.length >= 10 || mine.length >= 10) {
-    postClock.brewlyPostHits = all
-    byIp[ip] = mine
-    postClock.brewlyPostByIp = byIp
-    return false
-  }
+  const all = (postClock.brewlyFailAll ?? []).filter((at) => now - at < 60_000)
+  const id = createHash('sha256').update((header ?? '').trim()).digest('hex')
+  const byKey = postClock.brewlyFailByKey ?? {}
+  const mine = (byKey[id] ?? []).filter((at) => now - at < 60_000)
   all.push(now)
   mine.push(now)
-  postClock.brewlyPostHits = all
-  byIp[ip] = mine
-  postClock.brewlyPostByIp = byIp
-  return true
+  postClock.brewlyFailAll = all
+  byKey[id] = mine
+  postClock.brewlyFailByKey = byKey
+  if (all.length > 10 || mine.length > 10) return json({ ok: false, error: 'rate' }, 429)
+  return json({ ok: false, error: 'unauthorized' }, 401)
 }
 
 export async function resetDesk(): Promise<void> {
-  postClock.brewlyPostHits = []
-  postClock.brewlyPostByIp = {}
+  postClock.brewlyFailAll = []
+  postClock.brewlyFailByKey = {}
   await load()
   await save({ seq: 2001, ticket: null })
 }
@@ -152,7 +155,7 @@ async function live(): Promise<Slot> {
 function json(body: unknown, status = 200, desk: string = storeKind()): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '15' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '16' },
   })
 }
 
@@ -197,7 +200,15 @@ function maskSender(value: string): string {
   return maskEmails(email.includes('@') ? email : 'a***@example.com')
 }
 
-function publicSnapshot(slot: Slot): RemoteState {
+function issueLabel(ticket: RemoteTicket): string {
+  const hay = `${ticket.subject} ${ticket.body}`.toLowerCase()
+  if (/daylight|dst|hour late|07:30|08:30/.test(hay)) return 'Brew an hour late after DST'
+  if (/194|checkout|price|€/.test(hay)) return 'Checkout total did not match the page'
+  if (/withdrawal|7-day|14 day/.test(hay)) return 'Withdrawal period looked too short'
+  return 'Support case'
+}
+
+function founderSnapshot(slot: Slot): RemoteState {
   const full = snapshot(slot)
   const ticket = full.ticket
   if (!ticket) return full
@@ -222,6 +233,22 @@ function publicSnapshot(slot: Slot): RemoteState {
   }
 }
 
+function publicSnapshot(slot: Slot) {
+  const full = snapshot(slot)
+  const ticket = full.ticket
+  if (!ticket) return { ticket: null, gates: full.gates, status: full.status }
+  return {
+    status: full.status,
+    gates: full.gates,
+    ticket: {
+      id: ticket.id,
+      status: ticket.status,
+      label: issueLabel(ticket),
+      steps: ticket.steps.map((step) => ({ agent: step.agent, status: step.status })),
+    },
+  }
+}
+
 function derive(ticket: RemoteTicket): string {
   const has = (agent: AgentId) => ticket.steps.some((step) => step.agent === agent)
   if (ticket.replyApproved) return 'resolved'
@@ -240,9 +267,14 @@ function prUrl(value: unknown): string | null {
 }
 
 export async function postAgentRun(request: Request): Promise<Response> {
+  const header = request.headers.get('x-brewly-secret')
+  if (!keyOk(header)) return rejectKey(header)
+  return storeAgentRun(request)
+}
+
+export async function storeAgentRun(request: Request): Promise<Response> {
   const raw = await request.text()
   if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
-  if (!allowPost(request)) return json({ ok: false, error: 'rate' }, 429)
   let body: unknown
   try {
     body = JSON.parse(raw) as unknown
@@ -297,19 +329,26 @@ export async function postAgentRun(request: Request): Promise<Response> {
   ticket.updatedAt = Date.now()
   current.ticket = ticket
   await save(current)
-  return json({ ok: true, ...publicSnapshot(current) })
+  return json({ ok: true, ...founderSnapshot(current) })
 }
 
-export async function getState(): Promise<Response> {
+export async function getState(request?: Request): Promise<Response> {
   try {
-    return json(publicSnapshot(await live()))
+    const slot = await live()
+    const header = request?.headers.get('x-brewly-secret') ?? null
+    return json(keyOk(header) ? founderSnapshot(slot) : publicSnapshot(slot))
   } catch (error) {
     return json({ ticket: null, gates: { merge: 'locked', reply: 'locked' }, status: 'idle' }, 200, shortError(error))
   }
 }
 
 export async function postState(request: Request): Promise<Response> {
-  if (!allowPost(request)) return json({ ok: false, error: 'rate' }, 429)
+  const header = request.headers.get('x-brewly-secret')
+  if (!keyOk(header)) return rejectKey(header)
+  return storeState(request)
+}
+
+export async function storeState(request: Request): Promise<Response> {
   const raw = await request.text()
   if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
   let body: unknown
@@ -321,7 +360,7 @@ export async function postState(request: Request): Promise<Response> {
   const record = body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
   if (record.reset === true) {
     await resetDesk()
-    return json(publicSnapshot(await load()))
+    return json(founderSnapshot(await load()))
   }
   const current = await live()
   const ticket = current.ticket
@@ -337,5 +376,5 @@ export async function postState(request: Request): Promise<Response> {
   ticket.status = derive(ticket)
   ticket.updatedAt = Date.now()
   await save(current)
-  return json({ ok: true, ...publicSnapshot(current) })
+  return json({ ok: true, ...founderSnapshot(current) })
 }

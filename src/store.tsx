@@ -54,7 +54,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     let stop = false
     async function pull() {
       try {
-        const res = await fetch('/api/state')
+        const key = window.localStorage.getItem('brewlyKey')?.trim()
+        const res = await fetch('/api/state', { headers: key ? { 'x-brewly-secret': key } : {} })
         if (!res.ok || stop) return
         const body = (await res.json()) as { status?: unknown }
         if (!body || typeof body !== 'object' || typeof body.status !== 'string') return
@@ -65,9 +66,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     }
     void pull()
     const id = window.setInterval(() => void pull(), 3000)
+    const onKey = () => void pull()
+    window.addEventListener('brewly-key', onKey)
     return () => {
       stop = true
       window.clearInterval(id)
+      window.removeEventListener('brewly-key', onKey)
     }
   }, [])
 

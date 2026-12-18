@@ -1,16 +1,12 @@
 import { afterEach, expect, it } from 'vitest'
-import { getState, postAgentRun, postState, resetDesk } from './desk'
-
-const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env
+import { getState, postAgentRun, postState, resetDesk, storeAgentRun, storeState } from './desk'
 
 afterEach(async () => {
   await resetDesk()
-  delete env.INBOUND_SECRET
 })
 
 function run(steps: unknown[], extra: Record<string, unknown> = {}) {
-  env.INBOUND_SECRET = 'test-secret'
-  return postAgentRun(
+  return storeAgentRun(
     new Request('http://local/api/agent-run', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
@@ -24,8 +20,7 @@ function run(steps: unknown[], extra: Record<string, unknown> = {}) {
 }
 
 it('returns the capped ticket text, steps, draft, and changelog', async () => {
-  env.INBOUND_SECRET = 'test-secret'
-  await postAgentRun(
+  await storeAgentRun(
     new Request('http://local/api/agent-run', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
@@ -37,57 +32,99 @@ it('returns the capped ticket text, steps, draft, and changelog', async () => {
       }),
     }),
   )
-  const raw = await (await getState()).text()
-  expect(raw).toContain('Late brew')
-  expect(raw).toContain('l***@gmail.com')
-  expect(raw).toContain('The 07:30 cup poured at 08:30. l***@gmail.com')
-  expect(raw).not.toContain('lena@gmail.com')
-  expect(raw).toContain('Clock is an hour off')
-  expect(raw).toContain('Hello Lena')
-  expect(raw).toContain('1.2.1: fix')
+  const raw = await (await getState(new Request('http://local/api/state'))).text()
+  expect(raw).not.toContain('Late brew')
+  expect(raw).not.toContain('lena')
+  expect(raw).not.toContain('Hello Lena')
+  expect(raw).not.toContain('Clock is an hour off')
+  expect(raw).toContain('Brew an hour late after DST')
+  const posted = await (
+    await storeAgentRun(
+      new Request('http://local/api/agent-run', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ticket: { from: 'Lena Hofer <lena@gmail.com>', subject: 'Late brew', body: 'The 07:30 cup poured at 08:30. lena@gmail.com' },
+          steps: [{ agent: 'support', status: 'done', summary: 'Clock is an hour off', evidence: '07:30 vs 08:30', output: 'firmware' }],
+          reply_draft: 'Hello Lena, the 07:30 pour is fixed in 1.2.1.',
+          changelog: '1.2.1: fix',
+        }),
+      }),
+    )
+  ).text()
+  expect(posted).toContain('Late brew')
+  expect(posted).toContain('l***@gmail.com')
+  expect(posted).toContain('The 07:30 cup poured at 08:30. l***@gmail.com')
+  expect(posted).not.toContain('lena@gmail.com')
+  expect(posted).toContain('Clock is an hour off')
+  expect(posted).toContain('Hello Lena')
+  expect(posted).toContain('1.2.1: fix')
+  expect(raw).not.toContain('body')
 })
 
-it('accepts the inbound secret when either side has surrounding whitespace', async () => {
-  env.INBOUND_SECRET = 'test-secret\n'
+it('rejects a missing or wrong desk key', async () => {
   const { POST } = await import('../../api/agent-run')
-  const res = await POST(
+  const missing = await POST(
     new Request('http://local/api/agent-run', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-brewly-secret': ' test-secret ' },
-      body: '{}',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ticket: { from: 'a', subject: 'b', body: 'c' } }),
     }),
   )
-  expect(res.status).not.toBe(401)
+  expect(missing.status).toBe(401)
+  const wrong = await postAgentRun(
+    new Request('http://local/api/agent-run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': ' nope ' },
+      body: JSON.stringify({ ticket: { from: 'a', subject: 'b', body: 'c' } }),
+    }),
+  )
+  expect(wrong.status).toBe(401)
+  const gate = await postState(
+    new Request('http://local/api/state', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ gate: 'merge' }),
+    }),
+  )
+  expect(gate.status).toBe(401)
 })
 
-it('limits the demo to 10 posts a minute and keeps a single case', async () => {
-  env.INBOUND_SECRET = 'test-secret'
+it('limits unauthenticated failures and keeps a single case', async () => {
   await resetDesk()
   const body = JSON.stringify({ ticket: { from: 'a', subject: 'b', body: 'c' }, changelog: 'visitor text <script>' })
   for (let i = 0; i < 10; i += 1) {
-    const ok = await postAgentRun(
+    const denied = await postAgentRun(
       new Request('http://local/api/agent-run', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret', 'x-forwarded-for': `203.0.113.${i}` },
+        headers: { 'content-type': 'application/json', 'x-brewly-secret': 'nope', 'x-forwarded-for': `203.0.113.${i}` },
         body,
       }),
     )
-    expect(ok.status).toBe(200)
+    expect(denied.status).toBe(401)
   }
   const blocked = await postAgentRun(
     new Request('http://local/api/agent-run', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret', 'x-forwarded-for': '198.51.100.4' },
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': 'other', 'x-forwarded-for': '198.51.100.4' },
       body,
     }),
   )
   expect(blocked.status).toBe(429)
-  const state = (await (await getState()).json()) as { ticket: { id: string } | null }
+  await storeAgentRun(
+    new Request('http://local/api/agent-run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    }),
+  )
+  const state = (await (await getState()).json()) as { ticket: { id: string; label: string } | null }
   expect(state.ticket?.id).toBe('BRL-2001')
+  expect(state.ticket?.label).toBe('Support case')
 })
 
 it('stores plain text and drops the case after 30 minutes', async () => {
-  await postAgentRun(
+  await storeAgentRun(
     new Request('http://local/api/agent-run', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -98,7 +135,17 @@ it('stores plain text and drops the case after 30 minutes', async () => {
       }),
     }),
   )
-  const raw = await (await getState()).text()
+  const raw = await (await storeAgentRun(
+    new Request('http://local/api/agent-run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ticket: { from: 'a@example.com', subject: 'See https://evil.example/x', body: 'Hello <b>there</b> www.evil.example/y' },
+        steps: [{ agent: 'support', status: 'done', summary: '<script>alert(1)</script>', evidence: 'ok', output: 'note' }],
+        changelog: '1.2.1 <img src=x>',
+      }),
+    }),
+  )).text()
   expect(raw).not.toContain('https://')
   expect(raw).not.toContain('www.')
   expect(raw).not.toContain('<')
@@ -114,21 +161,7 @@ it('stores plain text and drops the case after 30 minutes', async () => {
   }
 })
 
-it('accepts a post with no secret', async () => {
-  env.INBOUND_SECRET = 'test-secret'
-  const { POST } = await import('../../api/agent-run')
-  const res = await POST(
-    new Request('http://local/api/agent-run', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ticket: { from: 'a', subject: 'b', body: 'c' } }),
-    }),
-  )
-  expect(res.status).toBe(200)
-})
-
-it('accepts a wrong secret header and ignores a forged approval', async () => {
-  env.INBOUND_SECRET = 'test-secret'
+it('rejects a wrong key and ignores a forged approval', async () => {
   const denied = await postAgentRun(
     new Request('http://local/api/agent-run', {
       method: 'POST',
@@ -136,7 +169,7 @@ it('accepts a wrong secret header and ignores a forged approval', async () => {
       body: JSON.stringify({ ticket: { from: 'a', subject: 'b', body: 'c' }, steps: [] }),
     }),
   )
-  expect(denied.status).toBe(200)
+  expect(denied.status).toBe(401)
 
   const res = await run(
     [{ agent: 'engineering', status: 'done', summary: 'fix', evidence: 'shift twice', output: 'apply once' }],
@@ -162,7 +195,7 @@ it('approves only through the state endpoint, in order', async () => {
     { agent: 'gdpr', status: 'done', summary: 'clear', evidence: 'no personal data in the note', output: 'hold the reply' },
     { agent: 'docs', status: 'done', summary: '1.2.1', evidence: 'shared changelog', output: 'draft reply' },
   ])
-  const early = await postState(
+  const early = await storeState(
     new Request('http://local/api/state', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
@@ -171,14 +204,14 @@ it('approves only through the state endpoint, in order', async () => {
   )
   expect(((await early.json()) as { gates: { reply: string } }).gates.reply).toBe('locked')
 
-  await postState(
+  await storeState(
     new Request('http://local/api/state', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
       body: JSON.stringify({ gate: 'merge' }),
     }),
   )
-  await postState(
+  await storeState(
     new Request('http://local/api/state', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
@@ -186,10 +219,10 @@ it('approves only through the state endpoint, in order', async () => {
     }),
   )
   const raw = await (await getState()).text()
-  expect(raw).toContain('l***@example.com')
   expect(raw).not.toContain('lena@example.com')
-  expect(raw).toContain('07:30 poured at 08:30')
-  expect(raw).toContain('Brew is an hour late')
+  expect(raw).not.toContain('07:30 poured at 08:30')
+  expect(raw).toContain('Brew an hour late after DST')
+  expect(raw).not.toContain('reply_draft')
   const state = JSON.parse(raw) as { status: string; gates: { merge: string; reply: string } }
   expect(state.gates).toEqual({ merge: 'approved', reply: 'approved' })
   expect(state.status).toBe('resolved')

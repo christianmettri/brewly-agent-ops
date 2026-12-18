@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DiffBlock, formatClock, Plain } from '../components'
 import { AGENTS, getScenario, PRESET_EMAIL, PRICE_EMAIL, STATUS_LABEL, WITHDRAWAL_EMAIL } from '../content'
 import { runDstSuite } from '../firmware/schedule'
@@ -38,6 +38,7 @@ export function Ops() {
       : undefined
   const showLive = Boolean(pending && state.pipeline?.ticketId === ticket?.id)
   const lock = useRef(false)
+  const [founderKey, setFounderKey] = useState(() => window.localStorage.getItem('brewlyKey') ?? '')
 
   function openMail(ticket: TicketDraft) {
     if (lock.current) return
@@ -57,8 +58,11 @@ export function Ops() {
       <div className="ops-toolbar">
         <div>
           <p className="kicker">Brewly · Vienna · EU</p>
-          <h1>Company OS</h1>
-          <p className="lede">Five agents post their results. Two decisions stay with you: merging a release, and marking a customer reply sent. The orchestrator is the code around those buttons.</p>
+          <h1>One founder. Five agents. Two gates.</h1>
+          <p className="lede">A customer report is diagnosed, fixed, tested, checked, and drafted. You approve the release, then you approve the reply. Nothing is emailed.</p>
+          <button type="button" className="btn-approve attention" data-testid="run-demo" onClick={() => openMail(PRESET_EMAIL)}>
+            Run the demo
+          </button>
           <p className="legal-inline">
             <button type="button" className="linkish" onClick={() => dispatch({ type: 'NAVIGATE', view: 'impressum' })}>
               Impressum
@@ -104,16 +108,34 @@ export function Ops() {
               Fast
             </button>
           </div>
+          <label className="founder-key">
+            Founder key
+            <input type="password" autoComplete="off" value={founderKey} onChange={(event) => setFounderKey(event.target.value)} />
+            <button
+              type="button"
+              onClick={() => {
+                const next = founderKey.trim()
+                if (next) window.localStorage.setItem('brewlyKey', next)
+                else window.localStorage.removeItem('brewlyKey')
+                window.dispatchEvent(new Event('brewly-key'))
+              }}
+            >
+              Save
+            </button>
+          </label>
           <button
             type="button"
             className="btn-ghost"
             data-testid="reset-demo"
             onClick={() => {
-              void fetch('/api/state', {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ reset: true }),
-              }).catch(() => undefined)
+              const key = window.localStorage.getItem('brewlyKey')?.trim()
+              if (key) {
+                void fetch('/api/state', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json', 'x-brewly-secret': key },
+                  body: JSON.stringify({ reset: true }),
+                }).catch(() => undefined)
+              }
               dispatch({ type: 'RESET' })
             }}
           >
@@ -427,13 +449,34 @@ function DeskRun() {
   }
 
   async function decide(gate: 'merge' | 'reply') {
+    const key = window.localStorage.getItem('brewlyKey')?.trim()
+    if (!key) return
     const res = await fetch('/api/state', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': key },
       body: JSON.stringify({ gate }),
     }).catch(() => null)
     if (!res?.ok) return
     dispatch({ type: 'APPLY_REMOTE', remote: await res.json() })
+  }
+
+  const anonymized = !ticket.body
+  const keySaved = Boolean(window.localStorage.getItem('brewlyKey')?.trim())
+  if (anonymized) {
+    return (
+      <div className="desk" data-testid="desk-run">
+        <p className="kicker">
+          {ticket.id} · {ticket.status}
+        </p>
+        <h2>{ticket.label || 'Support case'}</h2>
+        {(ticket.steps ?? []).map((step) => (
+          <article key={step.agent} className="feed-item">
+            <h3>{step.agent}</h3>
+            <p>{step.status}</p>
+          </article>
+        ))}
+      </div>
+    )
   }
 
   return (
@@ -479,7 +522,7 @@ function DeskRun() {
       <button
         type="button"
         className={gates.merge === 'pending' ? 'btn-approve attention' : 'btn-approve'}
-        disabled={gates.merge !== 'pending'}
+        disabled={!keySaved || gates.merge !== 'pending'}
         onClick={() => void decide('merge')}
       >
         {gates.merge === 'approved' ? 'Merge approved' : 'Approve merge and release'}
@@ -487,7 +530,7 @@ function DeskRun() {
       <button
         type="button"
         className={gates.reply === 'pending' ? 'btn-approve attention' : 'btn-approve'}
-        disabled={gates.reply !== 'pending'}
+        disabled={!keySaved || gates.reply !== 'pending'}
         onClick={() => void decide('reply')}
       >
         {gates.reply === 'approved' ? 'Reply approved' : 'Approve customer reply'}

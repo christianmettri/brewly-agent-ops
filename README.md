@@ -130,7 +130,7 @@ npm run build      # tsc --noEmit && vite build && node scripts/migrate.mjs
 npm run preview
 ```
 
-- `npm test` is **expected to fail one test** while the DST bug is planted: `src/firmware/schedule.test.ts` expects 07:30 and gets 08:30. Checked on this commit: **1 failed, 22 passed (23 tests)**.
+- `npm test` is **expected to fail one test** while the DST bug is planted: `src/firmware/schedule.test.ts` expects 07:30 and gets 08:30. Checked on this commit: **1 failed, 21 passed (22 tests)**.
 - Run everything except the planted failure: `npx vitest run --exclude src/firmware/schedule.test.ts`
 - The desk API stores data in embedded PGlite locally when no `DATABASE_URL` is set (`api/db.ts`).
 - CI: `.github/workflows/test.yml` runs `npm ci && npm test` on every push and pull request, so it stays red until the DST fix lands. That red run is the QA evidence.
@@ -139,9 +139,9 @@ npm run preview
 
 | Endpoint | Auth | Purpose |
 |---|---|---|
-| `POST /api/agent-run` | Open for the demo. Max 20 KB, 10 posts per minute per address and overall, one shared case. URLs and HTML are removed. The case expires after 30 minutes. | Agents post ticket and steps |
-| `GET /api/state` | Public | Case, steps and gate states (`locked` / `pending` / `approved`) |
-| `POST /api/state` | Open for the demo. Same 10 posts per minute. | `{ gate: "merge" \| "reply" }` or `{ reset: true }` |
+| `POST /api/agent-run` | Desk key required. Max 20 KB. URLs and HTML are removed. The case expires after 30 minutes. | Agents post ticket and steps |
+| `GET /api/state` | Public view is the case id, status, agent names, step statuses, gates, and a short label. The full text needs the desk key. | Case state |
+| `POST /api/state` | Desk key required. | `{ gate: "merge" \| "reply" }` or `{ reset: true }` |
 | `GET /api/health` | Public | `{ ok: true }` |
 
 ---
@@ -190,7 +190,7 @@ vercel.json           Function bundling + /companion and /stage rewrites
 6. **14-day withdrawal right** explained on its own page (`WITHDRAWAL`). The planted 7-day footer is bug 3.
 7. **CE line** stating that the demo is not certified (`FOOTER.ce`).
 8. **Data minimisation.** Posted text is length-capped, stored as plain text, and stripped of URLs and HTML. The case is removed after 30 minutes. The public case keeps the message and the agent notes. Every email address in that response is shown as `a***@example.com` (`api/desk.ts`, `maskEmails`). The page renders that text as text, not markup. A posted changelog is only published on the store if it contains no `@`, `<` or `>` (`src/model.ts`, `safeChangelog`). A test checks that public copy never contains personal mail or out-of-scope topics (`src/model.test.ts`).
-9. **Gate order.** Approvals still have to happen in order. Agent posts cannot approve gates. For this demo, case posts and gate posts are open and limited to 10 a minute.
+9. **Gate order.** Approvals still have to happen in order. Agent posts cannot approve gates. Case posts and gate posts need the desk key. A public read shows only an anonymized label.
 
 ---
 

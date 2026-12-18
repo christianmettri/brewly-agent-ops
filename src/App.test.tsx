@@ -58,7 +58,7 @@ it('starts the daylight-saving case from the companion report', () => {
   fireEvent.click(primary().getByRole('button', { name: 'Companion' }))
   fireEvent.click(screen.getByTestId('phone-tab-report'))
   fireEvent.click(screen.getByTestId('report-problem'))
-  expect(screen.getByRole('heading', { name: 'Company OS' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'One founder. Five agents. Two gates.' })).toBeTruthy()
   expect(screen.getByText(/Morning brew is an hour late/)).toBeTruthy()
 })
 
