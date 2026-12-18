@@ -1,7 +1,7 @@
 export const runtime = 'nodejs'
 
 const EMPTY = { ticket: null, gates: { merge: 'locked', reply: 'locked' }, status: 'idle' }
-const IDLE_HEADERS = { 'cache-control': 'no-store', 'x-brewly-rev': '16' }
+const IDLE_HEADERS = { 'cache-control': 'no-store', 'x-brewly-rev': '17' }
 
 function failureCode(error: unknown): string {
   const message = error instanceof Error ? error.message : ''

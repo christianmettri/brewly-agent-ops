@@ -130,7 +130,7 @@ npm run build      # tsc --noEmit && vite build && node scripts/migrate.mjs
 npm run preview
 ```
 
-- `npm test` is **expected to fail one test** while the DST bug is planted: `src/firmware/schedule.test.ts` expects 07:30 and gets 08:30. Checked on this commit: **1 failed, 21 passed (22 tests)**.
+- `npm test` is **expected to fail one test** while the DST bug is planted: `src/firmware/schedule.test.ts` expects 07:30 and gets 08:30. Checked on this commit: **1 failed, 17 passed (18 tests)**.
 - Run everything except the planted failure: `npx vitest run --exclude src/firmware/schedule.test.ts`
 - The desk API stores data in embedded PGlite locally when no `DATABASE_URL` is set (`api/db.ts`).
 - CI: `.github/workflows/test.yml` runs `npm ci && npm test` on every push and pull request, so it stays red until the DST fix lands. That red run is the QA evidence.
@@ -154,7 +154,6 @@ api/
   state.ts            GET shared state / POST gate + reset
   desk.ts             Case merge, status derivation, gate rules, rate limit, validation
   db.ts               Postgres / KV-Blob fallback / local PGlite
-  driver.ts           Bundled Postgres driver
   health.ts           Health check
 migrations/001_desk.sql   brewly_desk table (one shared case)
 scripts/migrate.mjs       Applies migrations at build when a database is configured

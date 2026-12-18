@@ -1,1 +1,1 @@
-export { getState, postAgentRun, postState, resetDesk, storeAgentRun, storeState } from '../../api/desk'
+export { getState, postAgentRun, postState, resetDesk } from '../../api/desk'

@@ -155,7 +155,7 @@ async function live(): Promise<Slot> {
 function json(body: unknown, status = 200, desk: string = storeKind()): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '16' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '17' },
   })
 }
 
@@ -267,12 +267,12 @@ function prUrl(value: unknown): string | null {
 }
 
 export async function postAgentRun(request: Request): Promise<Response> {
-  const header = request.headers.get('x-brewly-secret')
-  if (!keyOk(header)) return rejectKey(header)
   return storeAgentRun(request)
 }
 
-export async function storeAgentRun(request: Request): Promise<Response> {
+async function storeAgentRun(request: Request): Promise<Response> {
+  const header = request.headers.get('x-brewly-secret')
+  if (!keyOk(header)) return rejectKey(header)
   const raw = await request.text()
   if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
   let body: unknown
@@ -343,12 +343,12 @@ export async function getState(request?: Request): Promise<Response> {
 }
 
 export async function postState(request: Request): Promise<Response> {
-  const header = request.headers.get('x-brewly-secret')
-  if (!keyOk(header)) return rejectKey(header)
   return storeState(request)
 }
 
-export async function storeState(request: Request): Promise<Response> {
+async function storeState(request: Request): Promise<Response> {
+  const header = request.headers.get('x-brewly-secret')
+  if (!keyOk(header)) return rejectKey(header)
   const raw = await request.text()
   if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
   let body: unknown

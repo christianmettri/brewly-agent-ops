@@ -48,7 +48,7 @@ async function queryPostgres<T>(connectionString: string, text: string, params: 
     max: 1,
     connectionTimeoutMillis: 8000,
     idleTimeoutMillis: 20000,
-    ssl: local ? undefined : { rejectUnauthorized: false },
+    ssl: local ? undefined : { rejectUnauthorized: true },
   })
   const result = await cache.dbPool.query(text, params)
   return result.rows as T[]

@@ -802,9 +802,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
     };
     if (sslnegotiation === "direct")
       options2.ALPNProtocols = ["postgresql"];
-    if (ssl === "require" || ssl === "allow" || ssl === "prefer")
-      options2.rejectUnauthorized = false;
-    else if (typeof ssl === "object")
+    if (typeof ssl === "object")
       Object.assign(options2, ssl);
     socket.removeAllListeners();
     socket = tls.connect(options2);
