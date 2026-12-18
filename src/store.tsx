@@ -56,7 +56,9 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       try {
         const res = await fetch('/api/state')
         if (!res.ok || stop) return
-        dispatch({ type: 'APPLY_REMOTE', remote: await res.json() })
+        const body = (await res.json()) as { status?: unknown }
+        if (!body || typeof body !== 'object' || typeof body.status !== 'string') return
+        dispatch({ type: 'APPLY_REMOTE', remote: body as AppState['remote'] & object })
       } catch {
         // Scripted demo still runs if the desk is offline.
       }

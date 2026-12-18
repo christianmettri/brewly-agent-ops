@@ -1,10 +1,12 @@
-import postgresDriver from './driver'
+import { createRequire } from 'node:module'
 
-const cache = globalThis as unknown as { dbSql?: Sql; dbLocal?: Promise<LocalDb>; dbUrl?: string }
+const nodeRequire = createRequire(import.meta.url)
 
-interface Sql {
-  unsafe<T>(text: string, params?: unknown[]): Promise<T[]>
-  end(options?: { timeout?: number }): Promise<void>
+const cache = globalThis as unknown as { dbPool?: PgPool; dbLocal?: Promise<LocalDb>; dbUrl?: string }
+
+interface PgPool {
+  query<T>(text: string, params?: unknown[]): Promise<{ rows: T[] }>
+  end(): Promise<void>
 }
 
 function databaseUrl(): string {
@@ -32,21 +34,25 @@ export async function sql<T = Record<string, unknown>>(text: string, params: unk
   return (await (await cache.dbLocal).query<T>(text, params)).rows
 }
 
-async function clientFor(connectionString: string): Promise<Sql> {
-  if (cache.dbSql && cache.dbUrl === connectionString) return cache.dbSql
-  const loaded = (await import('./driver')) as unknown as { default?: (url: string, options: object) => Sql }
-  const fallback = postgresDriver as unknown as (url: string, options: object) => Sql
-  const postgres = typeof loaded.default === 'function' ? loaded.default : fallback
-  if (typeof postgres !== 'function') throw new Error('missing-module')
-  const sql = postgres(connectionString, { max: 1, connect_timeout: 8, idle_timeout: 20 })
-  cache.dbSql = sql
+function poolFor(connectionString: string): PgPool {
+  if (cache.dbPool && cache.dbUrl === connectionString) return cache.dbPool
+  const pg = nodeRequire('pg') as { Pool: new (config: object) => PgPool }
+  const local = /localhost|127\.0\.0\.1/.test(connectionString)
+  const pool = new pg.Pool({
+    connectionString,
+    max: 1,
+    connectionTimeoutMillis: 8000,
+    idleTimeoutMillis: 20000,
+    ssl: local ? undefined : { rejectUnauthorized: false },
+  })
+  cache.dbPool = pool
   cache.dbUrl = connectionString
-  return sql
+  return pool
 }
 
 async function queryPostgres<T>(connectionString: string, text: string, params: unknown[]): Promise<T[]> {
-  const sql = await clientFor(connectionString)
-  return sql.unsafe<T>(text, params)
+  const result = await poolFor(connectionString).query<T>(text, params)
+  return result.rows
 }
 
 async function startLocal(): Promise<LocalDb> {

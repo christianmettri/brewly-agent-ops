@@ -198,6 +198,7 @@ function revertRemoteRelease(state: AppState): AppState {
 }
 
 function applyRemote(state: AppState, remote: RemoteState): AppState {
+  if (!remote || typeof remote.status !== 'string') return state
   const ticket = remote.ticket
   if (!ticket?.mergeApproved) {
     const base = state.remotePublished ? revertRemoteRelease(state) : state

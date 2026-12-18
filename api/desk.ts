@@ -142,7 +142,7 @@ function clean(value: unknown, max: number): string {
 function json(body: unknown, status = 200): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': 'postgres', 'x-brewly-rev': '5' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': 'pg', 'x-brewly-rev': '6' },
   })
 }
 
@@ -271,7 +271,11 @@ export async function postAgentRun(request: Request): Promise<Response> {
 }
 
 export async function getState(): Promise<Response> {
-  return json(publicSnapshot(await load()))
+  try {
+    return json(publicSnapshot(await load()))
+  } catch {
+    return json({ ticket: null, gates: { merge: 'locked', reply: 'locked' }, status: 'idle' })
+  }
 }
 
 export async function postState(request: Request): Promise<Response> {

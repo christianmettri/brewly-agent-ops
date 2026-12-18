@@ -9,7 +9,7 @@ import type { AgentId, RemoteState, Ticket, TicketDraft } from '../types'
 function remotePhase(id: AgentId, remote: RemoteState): AgentPhase {
   const ticket = remote.ticket
   if (!ticket) return 'idle'
-  const posted = ticket.steps.some((step) => step.agent === id)
+  const posted = (ticket.steps ?? []).some((step) => step.agent === id)
   if (id === 'engineering' && posted && remote.gates.merge === 'pending') return 'hold'
   if (id === 'docs' && remote.gates.reply === 'pending') return 'hold'
   return posted ? 'done' : 'idle'
@@ -403,7 +403,7 @@ function DeskRun() {
       <p className="fine">Lena · l***@example.com</p>
       <h2>{sample.subject}</h2>
       <p className="prose">{sample.body}</p>
-      {ticket.steps.map((step) => (
+      {(ticket.steps ?? []).map((step) => (
         <article key={step.agent} className="feed-item">
           <h3>{step.agent}</h3>
           <p className="prose">{posted[step.agent]}</p>
@@ -414,7 +414,7 @@ function DeskRun() {
           )}
         </article>
       ))}
-      {ticket.steps.some((step) => step.agent === 'docs') && (
+      {(ticket.steps ?? []).some((step) => step.agent === 'docs') && (
         <article className="reply">
           <header>
             <span>{gates.reply === 'approved' ? 'Marked sent in this demo' : 'Draft · not sent'}</span>

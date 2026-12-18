@@ -3,6 +3,7 @@ import { getState, postState } from './desk'
 export const runtime = 'nodejs'
 
 const EMPTY = { ticket: null, gates: { merge: 'locked', reply: 'locked' }, status: 'idle' }
+const IDLE_HEADERS = { 'cache-control': 'no-store', 'x-brewly-rev': '6' }
 
 function failureCode(error: unknown): string {
   const message = error instanceof Error ? error.message : ''
@@ -22,7 +23,7 @@ export async function GET(): Promise<Response> {
   } catch (error) {
     return Response.json(EMPTY, {
       status: 200,
-      headers: { 'cache-control': 'no-store', 'x-brewly-desk': failureCode(error), 'x-brewly-rev': '3' },
+      headers: { ...IDLE_HEADERS, 'x-brewly-desk': failureCode(error) },
     })
   }
 }
@@ -31,6 +32,6 @@ export async function POST(request: Request): Promise<Response> {
   try {
     return await postState(request)
   } catch {
-    return Response.json({ ok: false, error: 'query' }, { status: 500, headers: { 'cache-control': 'no-store' } })
+    return Response.json({ ok: false, error: 'query' }, { status: 500, headers: IDLE_HEADERS })
   }
 }
