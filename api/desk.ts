@@ -94,7 +94,7 @@ function allowPost(request: Request): boolean {
   const now = Date.now()
   const bag = (postHits.brewlyPostHits ??= new Map())
   const ip = clientIp(request)
-  const recent = (bag.get(ip) ?? []).filter((at) => now - at < 60_000)
+  const recent = (bag.get(ip) ?? []).filter((at: number) => now - at < 60_000)
   if (recent.length >= 10) {
     bag.set(ip, recent)
     return false

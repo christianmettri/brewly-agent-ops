@@ -35,7 +35,8 @@ export async function sql<T = Record<string, unknown>>(text: string, params: unk
 async function clientFor(connectionString: string): Promise<Sql> {
   if (cache.dbSql && cache.dbUrl === connectionString) return cache.dbSql
   const loaded = (await import('./driver')) as unknown as { default?: (url: string, options: object) => Sql }
-  const postgres = loaded.default ?? postgresDriver
+  const fallback = postgresDriver as unknown as (url: string, options: object) => Sql
+  const postgres = typeof loaded.default === 'function' ? loaded.default : fallback
   if (typeof postgres !== 'function') throw new Error('missing-module')
   const sql = postgres(connectionString, { max: 1, connect_timeout: 8, idle_timeout: 20 })
   cache.dbSql = sql
