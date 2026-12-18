@@ -23,7 +23,7 @@ function run(steps: unknown[], extra: Record<string, unknown> = {}) {
   )
 }
 
-it('masks a full sender and still shows the message, steps, and draft', async () => {
+it('returns the capped ticket text, steps, draft, and changelog', async () => {
   env.INBOUND_SECRET = 'test-secret'
   await postAgentRun(
     new Request('http://local/api/agent-run', {
@@ -33,18 +33,17 @@ it('masks a full sender and still shows the message, steps, and draft', async ()
         ticket: { from: 'Lena Hofer <lena@gmail.com>', subject: 'Late brew', body: 'The 07:30 cup poured at 08:30.' },
         steps: [{ agent: 'support', status: 'done', summary: 'Clock is an hour off', evidence: '07:30 vs 08:30', output: 'firmware' }],
         reply_draft: 'Hello Lena, the 07:30 pour is fixed in 1.2.1.',
+        changelog: '1.2.1: fix',
       }),
     }),
   )
   const raw = await (await getState()).text()
-  expect(raw).toContain('Shared case')
-  expect(raw).toContain('"from":"Demo"')
-  expect(raw).not.toContain('The 07:30 cup poured at 08:30.')
-  expect(raw).not.toContain('Clock is an hour off')
-  expect(raw).not.toContain('Hello Lena')
-  expect(raw).not.toContain('Hofer')
-  expect(raw).not.toContain('lena@gmail.com')
-  expect(raw).not.toContain('gmail.com')
+  expect(raw).toContain('Late brew')
+  expect(raw).toContain('Lena Hofer <lena@gmail.com>')
+  expect(raw).toContain('The 07:30 cup poured at 08:30.')
+  expect(raw).toContain('Clock is an hour off')
+  expect(raw).toContain('Hello Lena')
+  expect(raw).toContain('1.2.1: fix')
 })
 
 it('accepts the inbound secret when either side has surrounding whitespace', async () => {
@@ -114,13 +113,16 @@ it('accepts a wrong secret header and ignores a forged approval', async () => {
     [{ agent: 'engineering', status: 'done', summary: 'fix', evidence: 'shift twice', output: 'apply once' }],
     { mergeApproved: true, pr_url: 'javascript:alert(1)' },
   )
-  const body = (await res.json()) as { gates: { merge: string }; ticket: { from: string; body: string; mergeApproved: boolean; pr_url: string | null } }
+  const body = (await res.json()) as {
+    gates: { merge: string }
+    ticket: { from: string; subject: string; body: string; mergeApproved: boolean; pr_url: string | null }
+  }
   expect(body.gates.merge).toBe('pending')
   expect(body.ticket.mergeApproved).toBe(false)
   expect(body.ticket.pr_url).toBeNull()
-  expect(body.ticket.from).toBe('Demo')
-  expect(body.ticket.body).toBe('')
-  expect(JSON.stringify(body)).not.toContain('lena@example.com')
+  expect(body.ticket.from).toBe('lena@example.com')
+  expect(body.ticket.body).toBe('07:30 poured at 08:30')
+  expect(body.ticket.subject).toBe('Brew is an hour late')
 })
 
 it('approves only through the state endpoint, in order', async () => {
@@ -165,10 +167,9 @@ it('approves only through the state endpoint, in order', async () => {
     }),
   )
   const raw = await (await getState()).text()
-  expect(raw).not.toContain('lena@example.com')
-  expect(raw).not.toContain('07:30 poured')
-  expect(raw).not.toContain('Hofer')
-  expect(raw).toContain('"from":"Demo"')
+  expect(raw).toContain('lena@example.com')
+  expect(raw).toContain('07:30 poured at 08:30')
+  expect(raw).toContain('Brew is an hour late')
   const state = JSON.parse(raw) as { status: string; gates: { merge: string; reply: string } }
   expect(state.gates).toEqual({ merge: 'approved', reply: 'approved' })
   expect(state.status).toBe('resolved')

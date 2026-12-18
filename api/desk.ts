@@ -132,10 +132,10 @@ function clean(value: unknown, max: number): string {
     .slice(0, max)
 }
 
-function json(body: unknown, status = 200, desk = storeKind()): Response {
+function json(body: unknown, status = 200, desk: string = storeKind()): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '9' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '10' },
   })
 }
 
@@ -168,32 +168,7 @@ function snapshot(slot: Slot): RemoteState {
 }
 
 function publicSnapshot(slot: Slot): RemoteState {
-  const full = snapshot(slot)
-  const ticket = full.ticket
-  if (!ticket) return { ticket: null, gates: full.gates, status: full.status }
-  return {
-    status: full.status,
-    gates: full.gates,
-    ticket: {
-      id: ticket.id,
-      from: 'Demo',
-      subject: 'Shared case',
-      body: '',
-      steps: ticket.steps.map((step) => ({
-        agent: step.agent,
-        status: 'posted',
-        summary: '',
-        evidence: '',
-        output: '',
-      })),
-      pr_url: null,
-      reply_draft: null,
-      changelog: null,
-      mergeApproved: ticket.mergeApproved,
-      replyApproved: ticket.replyApproved,
-      status: full.status,
-    },
-  }
+  return snapshot(slot)
 }
 
 function derive(ticket: RemoteTicket): string {
@@ -266,7 +241,7 @@ export async function postAgentRun(request: Request): Promise<Response> {
   }
   if (record && 'pr_url' in record) ticket.pr_url = prUrl(record.pr_url)
   if (typeof record?.reply_draft === 'string') ticket.reply_draft = clean(record.reply_draft, 1200) || null
-  ticket.changelog = null
+  if (typeof record?.changelog === 'string') ticket.changelog = clean(record.changelog, 200) || null
   ticket.status = derive(ticket)
   current.ticket = ticket
   await save(current)
