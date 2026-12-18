@@ -4,6 +4,7 @@ import { FOOTER } from './content'
 import { companionApp, useDemo } from './store'
 import type { ViewId } from './types'
 import { Companion } from './views/Companion'
+import { Contact } from './views/Contact'
 import { Stage } from './views/Stage'
 import { Legal } from './views/Legal'
 import { Ops } from './views/Ops'
@@ -18,6 +19,7 @@ const TITLES: Record<ViewId, string> = {
   impressum: 'Impressum — Brewly',
   privacy: 'Privacy policy — Brewly',
   withdrawal: 'Withdrawal right — Brewly',
+  contact: 'Contact — Brewly',
 }
 
 export function App() {
@@ -27,6 +29,31 @@ export function App() {
   useEffect(() => {
     document.title = TITLES[state.view]
   }, [state.view])
+
+  useEffect(() => {
+    const path = window.location.pathname
+    if (state.view === 'contact' && !/^\/contact\/?$/.test(path)) {
+      window.history.pushState({}, '', '/contact')
+    } else if (state.view !== 'contact' && /^\/contact\/?$/.test(path)) {
+      window.history.pushState({}, '', '/')
+    }
+  }, [state.view])
+
+  useEffect(() => {
+    function onPop() {
+      const path = window.location.pathname
+      const view: ViewId = /^\/contact\/?$/.test(path)
+        ? 'contact'
+        : /^\/stage\/?$/.test(path)
+          ? 'stage'
+          : /^\/companion\/?$/.test(path)
+            ? 'companion'
+            : 'store'
+      dispatch({ type: 'NAVIGATE', view })
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [dispatch])
 
   useEffect(() => {
     if (state.view === 'store' && state.scrollTo === 'changelog') {
@@ -82,6 +109,9 @@ export function App() {
             <NavButton current={state.view === 'ops'} label="Agent Ops" onClick={() => go('ops')}>
               Agent Ops
             </NavButton>
+            <NavButton current={state.view === 'contact'} label="Contact" onClick={() => go('contact')}>
+              Contact
+            </NavButton>
             <NavButton current={stage} label="Stage" onClick={() => go('stage')}>
               Stage
             </NavButton>
@@ -98,6 +128,7 @@ export function App() {
         {state.view === 'checkout' && <Checkout />}
         {state.view === 'companion' && <Companion />}
         {state.view === 'ops' && <Ops />}
+        {state.view === 'contact' && <Contact />}
         {stage && <Stage />}
         {(state.view === 'impressum' || state.view === 'privacy' || state.view === 'withdrawal') && (
           <Legal page={state.view} />
@@ -114,6 +145,9 @@ export function App() {
         </button>
         <button type="button" aria-current={state.view === 'ops' ? 'page' : undefined} onClick={() => go('ops')}>
           Agent Ops
+        </button>
+        <button type="button" aria-current={state.view === 'contact' ? 'page' : undefined} onClick={() => go('contact')}>
+          Contact
         </button>
       </nav>}
       {state.toast && (
@@ -178,6 +212,9 @@ function SiteFooter() {
           </button>
           <button type="button" className="linkish" onClick={() => go('companion')}>
             Companion
+          </button>
+          <button type="button" className="linkish" onClick={() => go('contact')}>
+            Contact
           </button>
           <p data-testid="footer-withdrawal">
             {state.withdrawalDays}-day withdrawal right: noted for a real EU distance contract. No contract is formed

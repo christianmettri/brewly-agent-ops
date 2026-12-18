@@ -24,9 +24,14 @@ export function stageApp(): boolean {
   return typeof window !== 'undefined' && /^\/stage\/?$/.test(window.location.pathname)
 }
 
+export function contactApp(): boolean {
+  return typeof window !== 'undefined' && /^\/contact\/?$/.test(window.location.pathname)
+}
+
 function routedView(): AppState['view'] | null {
   if (stageApp()) return 'stage'
   if (companionApp()) return 'companion'
+  if (contactApp()) return 'contact'
   return null
 }
 

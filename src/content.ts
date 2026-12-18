@@ -694,6 +694,21 @@ export function getScenario(kind: ScenarioKind): Scenario {
   return SCENARIOS[kind]
 }
 
+/** Contact form only. Price, then withdrawal, otherwise the daylight-saving case. */
+export function routeComplaint(text: string): 'price' | 'withdrawal' | 'dst' {
+  const t = text.toLowerCase()
+  if (/price|checkout|€\s*194|expensive/.test(t)) return 'price'
+  if (/withdrawal|\breturn\b|\b14\b|7\s*-?\s*days?/.test(t)) return 'withdrawal'
+  return 'dst'
+}
+
+/** First letter kept, the rest hidden, always on example.com. The raw address is not stored. */
+export function maskContactEmail(raw: string): string {
+  const local = raw.trim().toLowerCase().split('@')[0]?.replace(/[^a-z0-9]/g, '') ?? ''
+  const first = local[0] || 'm'
+  return `${first}***@example.com`
+}
+
 export function classify(text: string): ScenarioKind {
   const t = text.toLowerCase()
   if (/daylight|dst|clocks changed|hour late|hour early|an hour late|an hour early/.test(t)) return 'dst'

@@ -714,6 +714,20 @@ input, textarea, select {
 
 .case-card .prose { font-size: 1.05rem; color: #111; }
 
+.case-customer { margin: 0 0 8px; font-weight: 650; }
+
+.case-findings {
+  margin: 0 0 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.draft-toggle { margin-top: 8px; }
+
+.draft-reply { margin-top: 8px; }
+
 .case-card header { display: flex; justify-content: space-between; align-items: baseline; }
 
 .case-card.resolved { background: #e7f3ea; }
@@ -774,12 +788,98 @@ input, textarea, select {
   color: #111;
 }
 
-.run-demo {
-  font-size: 1.45rem;
-  min-height: 76px;
-  padding: 18px 32px;
-  margin: 4px 0 8px;
+.ops-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #111;
+  border-radius: 16px;
 }
+
+button.run-demo {
+  background: #1f6b45;
+  color: #fff;
+  opacity: 1;
+  animation: none;
+  box-shadow: none;
+  font-size: 1.35rem;
+  font-weight: 700;
+  min-height: 64px;
+  padding: 14px 26px;
+}
+
+button.run-demo:disabled {
+  background: #d2d2d6;
+  color: #1d1d1f;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.founder-fold { margin-left: auto; }
+
+.founder-fold summary {
+  cursor: pointer;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.founder-fold[open] { flex: 1 1 100%; margin-left: 0; }
+
+.founder-panel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+
+.agents ul.team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-list .agent {
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  min-height: 52px;
+}
+
+.team-list .agent > div { min-width: 0; }
+
+.team-list .agent strong,
+.team-list .agent em {
+  display: block;
+  white-space: normal;
+  overflow: visible;
+}
+
+.contact { padding: 28px 0 80px; max-width: 720px; }
+
+.contact h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); margin-bottom: 8px; }
+
+.contact form { display: grid; gap: 14px; margin-top: 18px; }
+
+.contact label { display: grid; gap: 6px; font-weight: 700; color: #111; }
+
+.contact input,
+.contact textarea {
+  font: inherit;
+  color: #111;
+  background: #fff;
+  border: 1px solid #111;
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 10px 12px;
+}
+
+.contact textarea { min-height: 140px; resize: vertical; }
+
+.contact .btn-approve { justify-self: start; min-height: 56px; font-size: 1.05rem; }
+
+.contact-note { margin: 0; max-width: 62ch; color: #111; }
 
 .ops-actions { display: grid; gap: 8px; justify-items: end; }
 
@@ -1089,14 +1189,23 @@ input, textarea, select {
   .bay-grid, .trust, .metrics, .inbox, .pipeline-row { grid-template-columns: 1fr 1fr; }
   .reviews { grid-template-columns: 1fr; }
   .ops-toolbar { flex-direction: column; align-items: stretch; }
-  .ops-actions { justify-items: stretch; }
-  .simulate { max-width: none; }
+  .ops-controls { flex-direction: column; align-items: stretch; }
+  .founder-fold { margin-left: 0; }
+  button.run-demo { width: 100%; }
+  .inbox { grid-template-columns: 1fr; }
   .ops-grid { grid-template-columns: 1fr; }
   .agents, .feed, .case { max-height: none; }
   .case { order: 1; }
   .feed { order: 2; }
   .agents { order: 3; }
   .phone { height: 720px; min-height: 0; }
+}
+
+@media (max-width: 860px) {
+  .shell-stage { height: auto; overflow: auto; }
+  .shell-stage main { height: auto; overflow: visible; }
+  .stage-board { grid-template-columns: 1fr; height: auto; }
+  .stage-phone .phone { height: 680px; }
 }
 
 @media (max-width: 760px) {

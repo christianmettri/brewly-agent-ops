@@ -7,6 +7,7 @@ export type ViewId =
   | 'impressum'
   | 'privacy'
   | 'withdrawal'
+  | 'contact'
 
 export type Speed = 'walk' | 'fast'
 

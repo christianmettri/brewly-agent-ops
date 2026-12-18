@@ -1,10 +1,10 @@
 # Brewly: an AI agent team runs a one-person hardware startup
 
-**One founder, five AI agents, two human gates: a real customer email becomes a diagnosed bug, a fix, a QA run and a drafted reply, and nothing ships or reaches a customer until the founder approves.**
+**One founder, five AI agents, two approval gates: a real customer email becomes a diagnosed bug, a fix, a QA run and a drafted reply, and nothing ships or reaches a customer until the founder approves.**
 
 Live demo: **https://brewly.apps.grok.bot** · [Companion app /companion](https://brewly.apps.grok.bot/companion) · [Stage split view /stage](https://brewly.apps.grok.bot/stage) · Agent Ops is in the top navigation.
 
-Daylight-saving fix, changelog 1.2.1: [branch `fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) · [compare with main](https://github.com/christianmettri/brewly-agent-ops/compare/main...fix/dst-1.2.1). On that branch `npm test` is green: **18 passed (18)**. This demo branch keeps the bug planted, so its DST test stays red until that fix lands.
+Daylight-saving fix, changelog 1.2.1: [branch `fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) · [compare with main](https://github.com/christianmettri/brewly-agent-ops/compare/main...fix/dst-1.2.1). On that branch `npm test` is green: **20 passed (20)**. This demo branch keeps the bug planted, so its DST test stays red until that fix lands.
 
 > Brewly is a **fictional** EU smart loose-leaf tea dispenser (€149 incl. VAT, Vienna), invented for the Grok Build (Cursor) Hackathon Vienna on 18 Dec 2026. The checkout takes no payment and **no email is ever sent automatically**. Built and presented solo by Christian Mettri.
 
@@ -29,7 +29,7 @@ A Grok Bot routine outside this repo can also post the same case to the desk. Th
 
 | Criterion | Weight | How Brewly scores | Verify in the repo |
 |---|---|---|---|
-| **Agent capability** | 30% | Five specialised roles hand off in sequence: Support & Triage, Engineering, QA, GDPR & Compliance, Docs & Release. Each role posts its own step to a shared desk, and the status advances from `open` to `triaged`, `awaiting release approval`, `release approved`, `reply awaiting approval` and `resolved`. Two enforced human gates sit in between. | Roles: `src/content.ts` (`AGENTS`). Step contract and status logic: `api/desk.ts` (`derive`, `postAgentRun`). Gates enforced server-side: `api/desk.ts` (`postState`). Tests: `src/server/desk.test.ts` ("rejects a missing or wrong desk key on every write") |
+| **Agent capability** | 30% | Five specialised roles hand off in sequence: Support & Triage, Engineering, QA, GDPR & Compliance, Docs & Release. Each role posts its own step to a shared desk, and the status advances from `open` to `triaged`, `awaiting release approval`, `release approved`, `reply awaiting approval` and `resolved`. Two enforced approval gates sit in between. | Roles: `src/content.ts` (`AGENTS`). Step contract and status logic: `api/desk.ts` (`derive`, `postAgentRun`). Gates enforced server-side: `api/desk.ts` (`postState`). Tests: `src/server/desk.test.ts` ("rejects a missing or wrong desk key on every write") |
 | **Usefulness** | 25% | The founder goes from a customer complaint to a diagnosed cause, a fix, QA evidence, a compliance check, a changelog and a drafted reply without doing the legwork. They only decide the two things that carry risk. The same loop handles three different bug types. | Three scenarios: `src/content.ts` (`PRESET_EMAIL`, `PRICE_EMAIL`, `WITHDRAWAL_EMAIL`, `SCENARIOS`). Offline pipeline: `src/script.ts` |
 | **Use of Grok Build** | 15% | Grok Build built the whole app: store, checkout, companion PWA, Agent Ops, stage view, desk API and tests. One commit is the initial commit by christianmettri. Every commit after that on this branch is by the Grok Build cloud agent. In the live loop, Grok Build is the Engineering role: it finds the bug and opens the fix. | `git log --format='%an'` |
 | **Creativity** | 15% | The customer starts the agent team from their phone: **Report a problem** opens the daylight-saving case on the agent desk. A one-person company runs as an agent team, with the founder in command. The EU compliance role is a first-class agent. | `src/views/Companion.tsx` (`ReportForm`). PWA: `public/manifest.webmanifest`, `index.html` |
@@ -46,13 +46,15 @@ You don't need us. Every step below runs against the public repo and the live ap
 2. Watch Support & Triage → Engineering → QA → GDPR & Compliance → Docs & Release. It stops at **Approve merge and release** and **Approve customer reply**; click both.
 3. Open the **Store**: changelog now shows **1.2.1**; the case shows **Resolved**. **Reset demo** puts it back.
 
+Or write your own complaint at /contact and watch the agents pick it up.
+
 **B. Reproduce the real bug in code (terminal, 2 min)**
 ```bash
 git clone https://github.com/christianmettri/brewly-agent-ops && cd brewly-agent-ops
 npm ci
 npx vitest run src/firmware/schedule.test.ts   # RED: expects a 07:30 brew, gets 08:30 after the DST change
 git checkout fix/dst-1.2.1
-npm test                                         # GREEN: Tests  18 passed (18)
+npm test                                         # GREEN: Tests  20 passed (20)
 git diff main..fix/dst-1.2.1 -- src/firmware     # the actual fix, a few lines in schedule.ts
 ```
 The pull request from `fix/dst-1.2.1` into `main` is the Engineering agent's output; it is deliberately **not merged**, because merging is a human gate.
@@ -175,8 +177,8 @@ npm run build      # tsc --noEmit && vite build && node scripts/migrate.mjs
 npm run preview
 ```
 
-- `npm test` on this demo branch is **expected to fail one test** while the DST bug is planted: `src/firmware/schedule.test.ts` expects 07:30 and gets 08:30. Checked on this commit, the `Tests` line is **1 failed | 17 passed (18)**.
-- On [`fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) the same command is green. The `Tests` line is **18 passed (18)**.
+- `npm test` on this demo branch is **expected to fail one test** while the DST bug is planted: `src/firmware/schedule.test.ts` expects 07:30 and gets 08:30. Checked on this commit, the `Tests` line is **1 failed | 19 passed (20)**.
+- On [`fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) the same command is green. The `Tests` line is **20 passed (20)**.
 - Run everything except the planted failure: `npx vitest run --exclude src/firmware/schedule.test.ts`
 - The desk API stores data in embedded PGlite locally when no `DATABASE_URL` is set (`api/db.ts`).
 - CI: `.github/workflows/test.yml` runs `npm ci && npm test` on every push and pull request. On this branch it stays red until the DST fix lands. That red run is the QA evidence. The fix branch is the green run.
@@ -217,6 +219,7 @@ src/
   views/Storefront.tsx  Store + mock checkout
   views/Companion.tsx   Phone companion + Report a problem
   views/Ops.tsx         Agent Ops: Run the demo, waiting cases, gates, reset
+  views/Contact.tsx     Contact form. Local only. Starts the agent pipeline
   views/Stage.tsx       Split view: companion + Agent Ops
   views/Legal.tsx       Impressum, privacy, withdrawal pages
 .github/workflows/test.yml  QA in CI
@@ -254,6 +257,7 @@ vercel.json           Function bundling + /companion and /stage rewrites
 | QA | **Real** tests in Vitest and GitHub Actions. The DST test is red on this branch and green on [`fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/tree/fix/dst-1.2.1) |
 | Engineering fix | **Real branch** [`fix/dst-1.2.1`](https://github.com/christianmettri/brewly-agent-ops/compare/main...fix/dst-1.2.1), changelog 1.2.1 in `CHANGELOG.md`. The offline script still shows a mock pull-request number |
 | **Run the demo**, the two waiting case cards, and **Reset demo** | **Simulated** in the browser (`src/script.ts`, `src/model.ts`). They do not write to the desk |
+| Contact page `/contact` | **Local**. The note is saved in this browser and the five agents run it. Nothing is posted and nothing is emailed |
 | Fix applied to the store | Approving release publishes changelog 1.2.1 in the demo. Approving the planted price or withdrawal case corrects €194 → €149 or 7 → 14 days in that browser (`src/model.ts`) |
 | Customer reply | Drafted and marked sent in the demo only. **Never emailed** |
 

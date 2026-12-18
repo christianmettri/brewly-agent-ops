@@ -6,6 +6,7 @@ import { DemoProvider } from './store'
 
 beforeEach(() => {
   sessionStorage.clear()
+  localStorage.clear()
 })
 
 afterEach(() => {
@@ -58,7 +59,7 @@ it('starts the daylight-saving case from the companion report', () => {
   fireEvent.click(primary().getByRole('button', { name: 'Companion' }))
   fireEvent.click(screen.getByTestId('phone-tab-report'))
   fireEvent.click(screen.getByTestId('report-problem'))
-  expect(screen.getByRole('heading', { name: 'A company run by AI agents: one founder, 5 agents, 2 human gates' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'A company run by AI agents: one founder, 5 agents, 2 approval gates' })).toBeTruthy()
   expect(screen.getByText(/Morning brew is an hour late/)).toBeTruthy()
 })
 
@@ -66,7 +67,7 @@ it('publishes the changelog after release approval and resolves the ticket after
   vi.useFakeTimers()
   renderApp()
   fireEvent.click(primary().getByRole('button', { name: 'Agent Ops' }))
-  fireEvent.click(screen.getByTestId('simulate-email'))
+  fireEvent.click(screen.getByTestId('run-demo'))
   await advanceUntil(() =>
     screen.getAllByTestId('approve-merge').some((button) => !(button as HTMLButtonElement).disabled),
   )
@@ -91,4 +92,28 @@ it('publishes the changelog after release approval and resolves the ticket after
   fireEvent.click(primary().getByRole('button', { name: 'Store' }))
   expect(screen.getByTestId('changelog').textContent).not.toContain('1.2.1')
   expect(screen.getByTestId('store-firmware').textContent).toBe('1.2.0')
+})
+
+it('sends a contact note into Agent Ops without a server write', async () => {
+  vi.useFakeTimers()
+  const fetchSpy = vi.spyOn(globalThis, 'fetch')
+  renderApp()
+  fireEvent.click(primary().getByRole('button', { name: 'Contact' }))
+  expect(screen.getByRole('heading', { name: 'Contact' })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Mara Leitner' } })
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'mara.leitner@gmail.com' } })
+  fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'The checkout says €194' } })
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'The product page says €149.' } })
+  fireEvent.click(screen.getByTestId('contact-send'))
+  expect(screen.getByRole('heading', { name: /2 approval gates/ })).toBeTruthy()
+  expect(screen.getByText('The checkout says €194')).toBeTruthy()
+  expect(screen.getByText(/m\*\*\*@example\.com/)).toBeTruthy()
+  expect(screen.queryByText(/gmail.com/)).toBeNull()
+  const saved = localStorage.getItem('brewly-contact') ?? ''
+  expect(saved).toContain('€194')
+  expect(saved).not.toContain('gmail.com')
+  await advanceUntil(() => screen.getByTestId('ticket-status').textContent !== 'Open')
+  expect(screen.getByTestId('ticket-status').textContent).toContain('Triaged')
+  const posts = fetchSpy.mock.calls.filter((call) => (call[1] as RequestInit | undefined)?.method === 'POST')
+  expect(posts).toHaveLength(0)
 })

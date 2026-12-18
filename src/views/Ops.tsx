@@ -58,16 +58,79 @@ export function Ops() {
       <div className="ops-toolbar">
         <div>
           <p className="kicker">Brewly · Vienna · EU</p>
-          <h1>A company run by AI agents: one founder, 5 agents, 2 human gates</h1>
-          <p className="lede">Press Run the demo. Five agents diagnose a brew that is an hour late. You approve the release, then the reply. The store shows firmware 1.2.1 and the case is Resolved. Nothing is emailed. The orchestrator is the code around those buttons.</p>
+          <h1>A company run by AI agents: one founder, 5 agents, 2 approval gates</h1>
+          <p className="lede">The founder works alone and approves twice: the release, then the reply. Five agents prepare both. The store shows firmware 1.2.1 and the case is Resolved only after those two approvals. Nothing is emailed.</p>
           <ol className="judge-steps">
             <li>Run the demo</li>
             <li>Approve the release</li>
             <li>Approve the reply</li>
           </ol>
-          <button type="button" className="btn-approve attention run-demo" data-testid="run-demo" onClick={() => openMail(PRESET_EMAIL)}>
-            Run the demo
-          </button>
+          <div className="ops-controls">
+            <button
+              type="button"
+              className="btn-approve run-demo"
+              data-testid="run-demo"
+              disabled={running}
+              onClick={() => openMail(PRESET_EMAIL)}
+            >
+              Run the demo
+            </button>
+            <div className="speed" role="group" aria-label="Demo speed">
+              <button
+                type="button"
+                aria-pressed={state.speed === 'walk'}
+                onClick={() => dispatch({ type: 'SET_SPEED', speed: 'walk' })}
+              >
+                Walkthrough
+              </button>
+              <button
+                type="button"
+                aria-pressed={state.speed === 'fast'}
+                data-testid="speed-fast"
+                onClick={() => dispatch({ type: 'SET_SPEED', speed: 'fast' })}
+              >
+                Fast
+              </button>
+            </div>
+            <button
+              type="button"
+              className="btn-ghost"
+              data-testid="reset-demo"
+              onClick={() => {
+                const key = window.localStorage.getItem('brewlyKey')?.trim()
+                if (key) {
+                  void fetch('/api/state', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json', 'x-brewly-secret': key },
+                    body: JSON.stringify({ reset: true }),
+                  }).catch(() => undefined)
+                }
+                dispatch({ type: 'RESET' })
+              }}
+            >
+              Reset demo
+            </button>
+            <details className="founder-fold">
+              <summary>Founder</summary>
+              <div className="founder-panel">
+                <label className="founder-key">
+                  Founder key
+                  <input type="password" autoComplete="off" value={founderKey} onChange={(event) => setFounderKey(event.target.value)} />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = founderKey.trim()
+                    if (next) window.localStorage.setItem('brewlyKey', next)
+                    else window.localStorage.removeItem('brewlyKey')
+                    window.dispatchEvent(new Event('brewly-key'))
+                  }}
+                >
+                  Save
+                </button>
+              </div>
+            </details>
+          </div>
           <p className="legal-inline">
             <button type="button" className="linkish" onClick={() => dispatch({ type: 'NAVIGATE', view: 'impressum' })}>
               Impressum
@@ -80,73 +143,6 @@ export function Ops() {
             </button>
           </p>
         </div>
-        <div className="ops-actions">
-          <button type="button" className="simulate" data-testid="simulate-email" onClick={() => openMail(PRESET_EMAIL)}>
-            <span>{running ? 'Queue another sample email' : 'Simulate incoming customer email'}</span>
-            <small>Preset bug: brew schedule fires an hour late after a daylight-saving change.</small>
-          </button>
-          <div className="scenario-row" aria-label="Sample customer emails">
-            <button type="button" data-testid="scenario-dst" onClick={() => openMail(PRESET_EMAIL)}>
-              Brew an hour late
-            </button>
-            <button type="button" data-testid="scenario-price" onClick={() => openMail(PRICE_EMAIL)}>
-              Charged €194 at checkout but page says €149
-            </button>
-            <button type="button" data-testid="scenario-withdrawal" onClick={() => openMail(WITHDRAWAL_EMAIL)}>
-              Your footer says 7-day withdrawal, isn&apos;t it 14?
-            </button>
-          </div>
-          <div className="speed" role="group" aria-label="Demo speed">
-            <button
-              type="button"
-              aria-pressed={state.speed === 'walk'}
-              onClick={() => dispatch({ type: 'SET_SPEED', speed: 'walk' })}
-            >
-              Walkthrough
-            </button>
-            <button
-              type="button"
-              aria-pressed={state.speed === 'fast'}
-              data-testid="speed-fast"
-              onClick={() => dispatch({ type: 'SET_SPEED', speed: 'fast' })}
-            >
-              Fast
-            </button>
-          </div>
-          <label className="founder-key">
-            Founder key
-            <input type="password" autoComplete="off" value={founderKey} onChange={(event) => setFounderKey(event.target.value)} />
-            <button
-              type="button"
-              onClick={() => {
-                const next = founderKey.trim()
-                if (next) window.localStorage.setItem('brewlyKey', next)
-                else window.localStorage.removeItem('brewlyKey')
-                window.dispatchEvent(new Event('brewly-key'))
-              }}
-            >
-              Save
-            </button>
-          </label>
-          <button
-            type="button"
-            className="btn-ghost"
-            data-testid="reset-demo"
-            onClick={() => {
-              const key = window.localStorage.getItem('brewlyKey')?.trim()
-              if (key) {
-                void fetch('/api/state', {
-                  method: 'POST',
-                  headers: { 'content-type': 'application/json', 'x-brewly-secret': key },
-                  body: JSON.stringify({ reset: true }),
-                }).catch(() => undefined)
-              }
-              dispatch({ type: 'RESET' })
-            }}
-          >
-            Reset demo
-          </button>
-        </div>
       </div>
 
       <p className="firmware-line">
@@ -157,7 +153,7 @@ export function Ops() {
       <div className="ops-grid">
         <aside className="agents" aria-label="Agent team">
           <h2>The team</h2>
-          <ul className="pipeline-row">
+          <ul className="team-list">
             {AGENTS.map((agent) => {
               const phase =
                 state.remote?.ticket && !running ? remotePhase(agent.id, state.remote) : agentPhase(agent.id, state, ticket)
@@ -212,7 +208,7 @@ export function Ops() {
           {!ticket && !state.remote?.ticket && (
             <div className="empty-case">
               <h2>No live case</h2>
-              <p>The team is idle. Simulate the daylight-saving email, or file a report in the companion. The release and the reply will both stop for your approval.</p>
+              <p>The team is idle. Press Run the demo, or write a complaint on Contact. The release and the reply both stop for the founder.</p>
             </div>
           )}
           {showLive && pending && (
@@ -380,59 +376,69 @@ export function Ops() {
   )
 }
 
+function shortFindings(text: string): string {
+  const first = text.split('\n').find((line) => line.trim()) ?? text
+  return first
+    .split(/(?<=[.!?])\s+/)
+    .slice(0, 2)
+    .join(' ')
+}
+
 function Inbox({ cases }: { cases: { id: string; scenario: 'price' | 'withdrawal'; fixOn: boolean; replyOn: boolean }[] }) {
-  const { dispatch } = useDemo()
   return (
     <section className="inbox" aria-label="Customer cases">
-      {cases.map((card) => {
-        const mail = card.scenario === 'price' ? PRICE_EMAIL : WITHDRAWAL_EMAIL
-        const scenario = getScenario(card.scenario)
-        const resolved = card.fixOn && card.replyOn
-        return (
-          <article key={card.id} className={resolved ? 'case-card resolved' : 'case-card'} data-testid={`case-${card.scenario}`}>
-            <header>
-              <p className="kicker">{card.id}</p>
-              <strong>{resolved ? 'Resolved' : 'Waiting'}</strong>
-            </header>
-            <h2>{mail.subject}</h2>
-            <p>
-              {mail.fromName} · {mail.fromEmail}
-            </p>
-            <p className="prose">{mail.body.split('\n').find((line) => line.trim().length > 20) ?? mail.body}</p>
-            <p>
-              <strong>Findings. </strong>
-              {scenario.triage(mail)}
-            </p>
-            <p>
-              <strong>Proposed fix. </strong>
-              {scenario.diff}
-            </p>
-            <p>
-              <strong>Draft reply. </strong>
-              {scenario.reply(mail).body}
-            </p>
-            <div className="inbox-actions">
-              <button
-                type="button"
-                className="btn-approve"
-                disabled={card.fixOn}
-                onClick={() => dispatch({ type: 'APPROVE_PLANTED', id: card.id, gate: 'fix' })}
-              >
-                {card.fixOn ? 'Fix approved' : 'Approve fix'}
-              </button>
-              <button
-                type="button"
-                className="btn-approve"
-                disabled={card.replyOn}
-                onClick={() => dispatch({ type: 'APPROVE_PLANTED', id: card.id, gate: 'reply' })}
-              >
-                {card.replyOn ? 'Reply approved' : 'Approve reply'}
-              </button>
-            </div>
-          </article>
-        )
-      })}
+      {cases.map((card) => (
+        <WaitingCase key={card.id} card={card} />
+      ))}
     </section>
+  )
+}
+
+function WaitingCase({
+  card,
+}: {
+  card: { id: string; scenario: 'price' | 'withdrawal'; fixOn: boolean; replyOn: boolean }
+}) {
+  const { dispatch } = useDemo()
+  const [draftOpen, setDraftOpen] = useState(false)
+  const mail = card.scenario === 'price' ? PRICE_EMAIL : WITHDRAWAL_EMAIL
+  const scenario = getScenario(card.scenario)
+  const resolved = card.fixOn && card.replyOn
+  return (
+    <article className={resolved ? 'case-card resolved' : 'case-card'} data-testid={`case-${card.scenario}`}>
+      <header>
+        <p className="kicker">{card.id}</p>
+        <strong>{resolved ? 'Resolved' : 'Waiting'}</strong>
+      </header>
+      <h2>{mail.subject}</h2>
+      <p className="case-customer">
+        {mail.fromName} · {mail.fromEmail}
+      </p>
+      <p className="case-findings">{shortFindings(scenario.triage(mail))}</p>
+      <DiffBlock diff={scenario.diff} />
+      <button type="button" className="linkish draft-toggle" onClick={() => setDraftOpen((open) => !open)}>
+        {draftOpen ? 'Hide draft reply' : 'Show draft reply'}
+      </button>
+      {draftOpen && <p className="prose draft-reply">{scenario.reply(mail).body}</p>}
+      <div className="inbox-actions">
+        <button
+          type="button"
+          className="btn-approve"
+          disabled={card.fixOn}
+          onClick={() => dispatch({ type: 'APPROVE_PLANTED', id: card.id, gate: 'fix' })}
+        >
+          {card.fixOn ? 'Fix approved' : 'Approve fix'}
+        </button>
+        <button
+          type="button"
+          className="btn-approve"
+          disabled={card.replyOn}
+          onClick={() => dispatch({ type: 'APPROVE_PLANTED', id: card.id, gate: 'reply' })}
+        >
+          {card.replyOn ? 'Reply approved' : 'Approve reply'}
+        </button>
+      </div>
+    </article>
   )
 }
 

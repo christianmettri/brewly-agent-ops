@@ -3,6 +3,8 @@ import {
   auditCorpus,
   CHECKOUT_PRICE,
   classify,
+  maskContactEmail,
+  routeComplaint,
   getScenario,
   PRESET_EMAIL,
   PRICE_EMAIL,
@@ -38,6 +40,17 @@ function finish(draft: TicketDraft): AppState {
   state = reducer(state, { type: 'APPROVE', gate: 'reply', at: AT })
   return state
 }
+
+describe('routeComplaint', () => {
+  it('sends checkout wording to the price case and everything else to daylight-saving', () => {
+    expect(routeComplaint('The checkout says €194 but the product page says €149')).toBe('price')
+    expect(routeComplaint('This is expensive')).toBe('price')
+    expect(routeComplaint('Is the withdrawal 7 days or 14? I want to return it')).toBe('withdrawal')
+    expect(routeComplaint('My brew is an hour late since the clocks changed')).toBe('dst')
+    expect(routeComplaint('the schedule moved')).toBe('dst')
+    expect(maskContactEmail('Mara.Leitner@Gmail.com')).toBe('m***@example.com')
+  })
+})
 
 describe('classify', () => {
   it('maps the preset daylight-saving email to the clock fault', () => {
