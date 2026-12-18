@@ -114,7 +114,7 @@ function clean(value: unknown, max: number): string {
 function json(body: unknown, status = 200, desk: string = storeKind()): Response {
   return Response.json(body, {
     status,
-    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '13' },
+    headers: { 'cache-control': 'no-store', 'x-brewly-desk': desk, 'x-brewly-rev': '14' },
   })
 }
 
@@ -146,18 +146,40 @@ function snapshot(slot: Slot): RemoteState {
   return { ticket, gates: { merge, reply }, status }
 }
 
+function maskEmails(value: string): string {
+  return value.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (email) => {
+    const at = email.indexOf('@')
+    return at > 0 ? `${email[0]}***${email.slice(at)}` : 'a***@example.com'
+  })
+}
+
 function maskSender(value: string): string {
   const found = value.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/)
   const email = found?.[0] ?? value.trim()
-  const at = email.indexOf('@')
-  if (at <= 0) return 'a***@example.com'
-  return `${email[0]}***${email.slice(at)}`
+  return maskEmails(email.includes('@') ? email : 'a***@example.com')
 }
 
 function publicSnapshot(slot: Slot): RemoteState {
   const full = snapshot(slot)
-  if (!full.ticket) return full
-  return { ...full, ticket: { ...full.ticket, from: maskSender(full.ticket.from) } }
+  const ticket = full.ticket
+  if (!ticket) return full
+  return {
+    ...full,
+    ticket: {
+      ...ticket,
+      from: maskSender(ticket.from),
+      subject: maskEmails(ticket.subject),
+      body: maskEmails(ticket.body),
+      reply_draft: ticket.reply_draft ? maskEmails(ticket.reply_draft) : null,
+      changelog: ticket.changelog ? maskEmails(ticket.changelog) : null,
+      steps: ticket.steps.map((step) => ({
+        ...step,
+        summary: maskEmails(step.summary),
+        evidence: maskEmails(step.evidence),
+        output: maskEmails(step.output),
+      })),
+    },
+  }
 }
 
 function derive(ticket: RemoteTicket): string {
@@ -247,9 +269,11 @@ export async function getState(): Promise<Response> {
 
 export async function postState(request: Request): Promise<Response> {
   if (!allowPost()) return json({ ok: false, error: 'rate' }, 429)
+  const raw = await request.text()
+  if (new TextEncoder().encode(raw).byteLength > 20 * 1024) return json({ ok: false, error: 'too-large' }, 413)
   let body: unknown
   try {
-    body = await request.json()
+    body = JSON.parse(raw) as unknown
   } catch {
     return json({ ok: false, error: 'json' }, 400)
   }

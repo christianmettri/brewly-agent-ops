@@ -463,10 +463,20 @@ function DeskRun() {
           <p className="prose">{ticket.reply_draft || reply.body}</p>
         </article>
       )}
-      <button type="button" className="btn-approve" disabled={gates.merge !== 'pending'} onClick={() => void decide('merge')}>
+      <button
+        type="button"
+        className={gates.merge === 'pending' ? 'btn-approve attention' : 'btn-approve'}
+        disabled={gates.merge !== 'pending'}
+        onClick={() => void decide('merge')}
+      >
         {gates.merge === 'approved' ? 'Merge approved' : 'Approve merge and release'}
       </button>
-      <button type="button" className="btn-approve" disabled={gates.reply !== 'pending'} onClick={() => void decide('reply')}>
+      <button
+        type="button"
+        className={gates.reply === 'pending' ? 'btn-approve attention' : 'btn-approve'}
+        disabled={gates.reply !== 'pending'}
+        onClick={() => void decide('reply')}
+      >
         {gates.reply === 'approved' ? 'Reply approved' : 'Approve customer reply'}
       </button>
     </div>

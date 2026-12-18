@@ -189,7 +189,7 @@ vercel.json           Function bundling + /companion and /stage rewrites
 5. **Privacy page** shaped like a GDPR notice: what is stored, where, and for how long (`PRIVACY`).
 6. **14-day withdrawal right** explained on its own page (`WITHDRAWAL`). The planted 7-day footer is bug 3.
 7. **CE line** stating that the demo is not certified (`FOOTER.ce`).
-8. **Data minimisation.** Posted text is length-capped and stripped of control characters. The public case keeps the message and the agent notes, and shows the sender as `a***@example.com` (`api/desk.ts`, `maskSender`). A posted changelog is only published if it contains no `@`, `<` or `>` (`api/desk.ts`, `clean`; `src/model.ts`, `safeChangelog`). A test checks that public copy never contains personal mail or out-of-scope topics (`src/model.test.ts`).
+8. **Data minimisation.** Posted text is length-capped at 20 KB and stripped of control characters. The public case keeps the message and the agent notes. Every email address in that response is shown as `a***@example.com` (`api/desk.ts`, `maskEmails`). A posted changelog is only published on the store if it contains no `@`, `<` or `>` (`src/model.ts`, `safeChangelog`). A test checks that public copy never contains personal mail or out-of-scope topics (`src/model.test.ts`).
 9. **Gate order.** Approvals still have to happen in order. Agent posts cannot approve gates. For this demo, case posts and gate posts are open and limited to 10 a minute.
 
 ---

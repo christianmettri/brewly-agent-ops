@@ -30,7 +30,7 @@ it('returns the capped ticket text, steps, draft, and changelog', async () => {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
       body: JSON.stringify({
-        ticket: { from: 'Lena Hofer <lena@gmail.com>', subject: 'Late brew', body: 'The 07:30 cup poured at 08:30.' },
+        ticket: { from: 'Lena Hofer <lena@gmail.com>', subject: 'Late brew', body: 'The 07:30 cup poured at 08:30. lena@gmail.com' },
         steps: [{ agent: 'support', status: 'done', summary: 'Clock is an hour off', evidence: '07:30 vs 08:30', output: 'firmware' }],
         reply_draft: 'Hello Lena, the 07:30 pour is fixed in 1.2.1.',
         changelog: '1.2.1: fix',
@@ -40,8 +40,8 @@ it('returns the capped ticket text, steps, draft, and changelog', async () => {
   const raw = await (await getState()).text()
   expect(raw).toContain('Late brew')
   expect(raw).toContain('l***@gmail.com')
+  expect(raw).toContain('The 07:30 cup poured at 08:30. l***@gmail.com')
   expect(raw).not.toContain('lena@gmail.com')
-  expect(raw).toContain('The 07:30 cup poured at 08:30.')
   expect(raw).toContain('Clock is an hour off')
   expect(raw).toContain('Hello Lena')
   expect(raw).toContain('1.2.1: fix')
