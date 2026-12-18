@@ -1,3 +1,4 @@
+import 'pg'
 import { getState, postState } from './desk'
 
 export const runtime = 'nodejs'

@@ -1,6 +1,6 @@
-import { Pool } from 'pg'
+import pg from 'pg'
 
-const databaseUrl = (process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED || '').trim()
+const databaseUrl = (process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL || '').trim()
 const cache = globalThis as unknown as { dbPool?: DbPool; dbLocal?: Promise<LocalDb> }
 
 interface DbPool {
@@ -29,7 +29,7 @@ export async function sql<T = Record<string, unknown>>(text: string, params: unk
 
 async function queryPostgres<T>(text: string, params: unknown[]): Promise<T[]> {
   if (!cache.dbPool) {
-    const pool = new Pool({
+    const pool = new pg.Pool({
       connectionString: databaseUrl,
       max: 1,
       connectionTimeoutMillis: 8000,

@@ -93,11 +93,30 @@ function snapshot(slot: Slot): RemoteState {
   return { ticket, gates: { merge, reply }, status }
 }
 
+function emailPattern(): RegExp {
+  return /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
+}
+
+function maskEmail(email: string): string {
+  const at = email.indexOf('@')
+  if (at <= 0) return '***'
+  return `${email.slice(0, 1)}***${email.slice(at)}`
+}
+
 function maskEmails(value: string): string {
-  return value.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (email) => {
-    const at = email.indexOf('@')
-    return `${email.slice(0, 1)}***${email.slice(at)}`
-  })
+  return value.replace(emailPattern(), (email) => maskEmail(email))
+}
+
+function publicFrom(from: string): string {
+  const email = from.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/)
+  const maskedEmail = email ? maskEmail(email[0]) : ''
+  const first = from
+    .replace(emailPattern(), ' ')
+    .replace(/[<>()"']/g, ' ')
+    .split(/\s+/)
+    .find((word) => /^[A-Za-z][A-Za-z'-]*$/.test(word))
+  if (first && maskedEmail) return `${first} · ${maskedEmail}`
+  return maskedEmail || first || 'Customer'
 }
 
 function publicSnapshot(slot: Slot): RemoteState {
@@ -109,7 +128,7 @@ function publicSnapshot(slot: Slot): RemoteState {
     gates: full.gates,
     ticket: {
       id: ticket.id,
-      from: maskEmails(ticket.from),
+      from: publicFrom(ticket.from),
       subject: maskEmails(ticket.subject),
       body: maskEmails(ticket.body),
       steps: ticket.steps.map((step) => ({

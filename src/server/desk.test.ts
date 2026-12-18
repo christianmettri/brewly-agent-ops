@@ -23,8 +23,30 @@ function run(steps: unknown[], extra: Record<string, unknown> = {}) {
   )
 }
 
+it('masks a full sender and still shows the message, steps, and draft', async () => {
+  env.INBOUND_SECRET = 'test-secret'
+  await postAgentRun(
+    new Request('http://local/api/agent-run', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-brewly-secret': 'test-secret' },
+      body: JSON.stringify({
+        ticket: { from: 'Lena Hofer <lena@gmail.com>', subject: 'Late brew', body: 'The 07:30 cup poured at 08:30.' },
+        steps: [{ agent: 'support', status: 'done', summary: 'Clock is an hour off', evidence: '07:30 vs 08:30', output: 'firmware' }],
+        reply_draft: 'Hello Lena, the 07:30 pour is fixed in 1.2.1.',
+      }),
+    }),
+  )
+  const raw = await (await getState()).text()
+  expect(raw).toContain('Lena · l***@gmail.com')
+  expect(raw).toContain('The 07:30 cup poured at 08:30.')
+  expect(raw).toContain('Clock is an hour off')
+  expect(raw).toContain('Hello Lena, the 07:30 pour is fixed in 1.2.1.')
+  expect(raw).not.toContain('Hofer')
+  expect(raw).not.toContain('lena@gmail.com')
+})
+
 it('returns 401 for a post with no secret before the desk opens', async () => {
-  delete env.INBOUND_SECRET
+  env.INBOUND_SECRET = 'test-secret'
   const { POST } = await import('../../api/agent-run')
   const res = await POST(
     new Request('http://local/api/agent-run', {
@@ -102,6 +124,7 @@ it('approves only through the state endpoint, in order', async () => {
   expect(raw).not.toContain('lena@example.com')
   expect(raw).toContain('l***@example.com')
   expect(raw).toContain('07:30 poured')
+  expect(raw).not.toContain('Hofer')
   const state = JSON.parse(raw) as { status: string; gates: { merge: string; reply: string } }
   expect(state.gates).toEqual({ merge: 'approved', reply: 'approved' })
   expect(state.status).toBe('resolved')
